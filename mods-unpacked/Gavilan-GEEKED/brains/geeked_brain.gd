@@ -239,11 +239,12 @@ func on_player_ready(p) -> void:
 		_amp_apply_index(idx)
 		if p.has_method("update_player_stats"):
 			p.update_player_stats(false)
-	# MUNCHIES: wire the heal signal so fighting = feeding.
+	# MUNCHIES: wire the heal signal so fighting = feeding. The player node is fresh
+	# each wave, so guard on THIS node's connection (not a persistent flag). The
+	# `healed` signal already carries player_index, so no bind is needed.
 	var cid = _char_id(idx)
-	if cid == MUNCHIES and not s.healed_wired and p.has_signal("healed"):
-		var _err = p.connect("healed", self, "_on_player_healed", [idx])
-		s.healed_wired = true
+	if cid == MUNCHIES and p.has_signal("healed") and not p.is_connected("healed", self, "_on_player_healed"):
+		var _err = p.connect("healed", self, "_on_player_healed")
 	_set_tint(_haze_wanted())
 
 
@@ -321,8 +322,9 @@ func _update_blazed(p, idx: int, delta: float) -> void:
 
 # --- MUNCHIES ----------------------------------------------------------------
 
-func _on_player_healed(_value, idx) -> void:
-	var s = _state(idx)
+# Matches the `healed(value, player_index)` signal signature exactly.
+func _on_player_healed(_value, player_index) -> void:
+	var s = _state(player_index)
 	s.hunger = min(HUNGER_MAX, s.hunger + HUNGER_FEED_FLAT)
 
 
