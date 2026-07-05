@@ -1,0 +1,21 @@
+{
+	"name": "GEEKED",
+	"namespace": "Gavilan",
+	"version_number": "0.1.0",
+	"description": "GEEKED — a stoner/geek DLC-flavored expansion for Brotato. Four brand-new playable characters (BLAZED, MUNCHIES, BRAIN FOG, COUCH LOCK) with distinct mechanics, three signature weapons (Bong Rip, Munchies Launcher, Couch Lock), a GEEKED weapon tier, geek-themed items, a governed wall-of-mobs to mow down, and geek-themed boss encounters. MAX DOPAMINE, still killable. Base game 100% untouched unless you pick a GEEKED character or press F10.",
+	"website_url": "",
+	"dependencies": [],
+	"extra": {
+		"godot": {
+			"authors": ["Gavilan"],
+			"compatible_mod_loader_version": ["6.2.0"],
+			"compatible_game_version": ["1.1.15.4"],
+			"incompatibilities": [],
+			"load_before": [],
+			"optional_dependencies": [],
+			"tags": ["Character", "Weapons", "Content", "Tweaks"],
+			"config_defaults": {},
+			"config_schema": {}
+		}
+	}
+}
