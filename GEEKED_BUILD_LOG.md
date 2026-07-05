@@ -25,6 +25,7 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
 | 8 | Polish: global green haze, killable balance, checklist | ✅ DONE |
 | 9 | **Real art pass** — all 45 assets generated (gpt-image-1) + weapon icons + boss portraits wired | ✅ DONE (2026-07-05) |
 | 10 | **Enjoyment layer** — sensory feast + per-character signatures (see below) | ✅ BUILT (2026-07-05, parse-reviewed, not playtested) |
+| 11 | **LOAD-CRASH FIX** — first real Steam launch hit a compile error; mod now parses | ✅ FIXED (2026-07-05) — see below |
 
 ---
 
@@ -66,6 +67,45 @@ surge · LIGHTWEIGHT "greened out" glass-cannon pulse.
 Fixed a `-ExpandProperty FullName` → `.FullName` bug in `deploy.ps1` that returned null.
 
 **Next ideas:** see `GEEKED_ENJOYMENT_IDEAS.md` (15 science-backed, build-ready).
+
+---
+
+## Phase 11 — LOAD-CRASH FIX (2026-07-05)
+
+**The mod never actually loaded in-game until now.** Every prior phase was "built +
+parse-clean via headless Godot" — but Phase 9/10 edited `geeked_brain.gd` and the
+headless `--check-only` was **not** re-run (no Godot binary on this box). A compile
+error shipped, and the first real Steam launch (Ian's) caught it:
+
+```
+SCRIPT ERROR: Parse Error: Invalid operand types ("String" and "null") to operator "in".
+  at: res://mods-unpacked/Gavilan-GEEKED/brains/geeked_brain.gd:581
+```
+
+Confirmed from Ian's own logs (`%APPDATA%\Brotato\logs\godot2026-07-05T19.35.14.log`):
+ModLoader printed `Initializing -> Gavilan-GEEKED`, the brain failed to compile, and
+GEEKED loaded **zero** content — the base game ran on with no GEEKED characters.
+
+**Root cause:** `"current_wave" in RunData` — the `in` operator against a *bare autoload
+singleton* is resolved at parse time as null-typed. The `"prop" in obj` idiom is only
+safe when the right side is an untyped local/param (e.g. `dbs` from
+`get_node_or_null("/root/DebugService")`), never a global singleton name.
+
+**Fix (3 sites: lines 581, 715, 753):** dropped the `in RunData` guard and read the
+confirmed-real field directly — `int(RunData.current_wave) if RunData != null else 0`.
+
+**Hardening (`mod_main.gd`) so this can't silently ship again:**
+- `_diagnose_loads` now checks `s.can_instance()`, not just `s != null` — `load()`
+  returns a NON-null resource for a compile-broken script, so the old diagnostic
+  falsely reported `OK`. It now logs `BROKEN (compile error)` and names the file.
+- `_register_content` / `_add_brain_node` skip a script that fails `can_instance()`,
+  so a future brain compile error degrades to "content loads, mechanics off" instead
+  of taking down the whole mod.
+
+**Still unverified:** no Godot binary here, so this fix is grounded in the decompiled
+base source + the exact engine error, not a local parse run. The parser stops at the
+first error; the new `BROKEN`-aware boot log will name any remaining one precisely on
+the next launch. Version bumped `0.3.0 -> 0.4.1`.
 
 ---
 

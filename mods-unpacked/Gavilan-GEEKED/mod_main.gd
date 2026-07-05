@@ -53,8 +53,8 @@ func _ready() -> void:
 
 func _register_content() -> void:
 	var content_script = load(mod_dir_path.plus_file("content/geeked_content.gd"))
-	if content_script == null:
-		_dbg("content script FAILED to load (parse error) -- NO content registered")
+	if content_script == null or not content_script.can_instance():
+		_dbg("content script FAILED to load/compile -- NO content registered")
 		return
 	var content = content_script.new()
 	content.mod_dir_path = mod_dir_path
@@ -88,8 +88,8 @@ func _install_script_extensions() -> void:
 # character is active or the amp is toggled on.
 func _add_brain_node() -> void:
 	var brain_script = load(mod_dir_path.plus_file("brains/geeked_brain.gd"))
-	if brain_script == null:
-		_dbg("GeekedBrain script FAILED to load (parse error) -- skipping")
+	if brain_script == null or not brain_script.can_instance():
+		_dbg("GeekedBrain script FAILED to load/compile -- skipping")
 		return
 	var brain = brain_script.new()
 	brain.name = "GeekedBrain"
@@ -107,7 +107,14 @@ func _diagnose_loads() -> void:
 	for name in ["content/geeked_content.gd", "brains/geeked_brain.gd", \
 			"extensions/entities/units/player/player.gd", "extensions/global/entity_spawner.gd"]:
 		var s = load(mod_dir_path.plus_file(name))
-		_dbg("load %s -> %s" % [name, "OK" if s != null else "NULL (parse error)"])
+		# load() returns a NON-null resource even for a script with a compile error,
+		# so also check can_instance() -> otherwise a broken script reads as "OK".
+		var status = "OK"
+		if s == null:
+			status = "NULL (failed to load)"
+		elif not s.can_instance():
+			status = "BROKEN (compile error)"
+		_dbg("load %s -> %s" % [name, status])
 
 
 # Self-flushing debug log (godot.log flushes lazily, and a parse error in a

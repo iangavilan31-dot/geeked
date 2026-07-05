@@ -60,7 +60,9 @@ if (-not (Test-Path $WorkshopContent)) {
 	Write-Host "Subscribe to any Brotato mod once (so a workshop folder exists), then re-run — or publish GEEKED as its own item." -ForegroundColor Yellow
 	return
 }
-$itemDir = (Get-ChildItem $WorkshopContent -Directory |
+# -Force: OneDrive flags the subscribed workshop folder hidden/system, so a plain
+# Get-ChildItem misses it and $itemDir comes back null. -Force enumerates it.
+$itemDir = (Get-ChildItem $WorkshopContent -Directory -Force |
 	Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 if (-not $itemDir) {
 	Write-Host "No workshop item folder under $WorkshopContent — subscribe to a Brotato mod first, or publish GEEKED." -ForegroundColor Yellow

@@ -578,7 +578,7 @@ func _starve_tick(p) -> void:
 
 func _update_brainfog(p, idx: int, _delta: float) -> void:
 	var s = _state(idx)
-	var w = int(RunData.current_wave) if (RunData != null and "current_wave" in RunData) else 0
+	var w = int(RunData.current_wave) if (RunData != null) else 0
 	if w != s.fog_wave:
 		# new wave -> reroll the chaos buff (temp stats clear between waves).
 		s.fog_wave = w
@@ -712,7 +712,7 @@ func _tag_boss_name(e) -> void:
 # Which GEEKED boss is forced this wave (matches _drive_boss_spawn's rotation).
 func _current_boss_index() -> int:
 	var w = 0
-	if RunData != null and "current_wave" in RunData:
+	if RunData != null:
 		w = int(RunData.current_wave)
 	return int(abs(w)) % GEEKED_BOSS_IDS.size()
 
@@ -750,7 +750,7 @@ func _drive_boss_spawn() -> void:
 		return
 	if _any_geeked_active():
 		var w = 0
-		if RunData != null and "current_wave" in RunData:
+		if RunData != null:
 			w = int(RunData.current_wave)
 		dbs.spawn_specific_boss = GEEKED_BOSS_IDS[w % GEEKED_BOSS_IDS.size()]
 	elif str(dbs.spawn_specific_boss) in GEEKED_BOSS_IDS:
