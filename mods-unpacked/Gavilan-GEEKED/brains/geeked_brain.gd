@@ -31,7 +31,23 @@ const BLAZED    := "character_geeked_blazed"
 const MUNCHIES  := "character_geeked_munchies"
 const BRAINFOG  := "character_geeked_brainfog"
 const COUCHLOCK := "character_geeked_couchlock"
-const GEEKED_CHARS := [BLAZED, MUNCHIES, BRAINFOG, COUCHLOCK]
+const COMEDOWN  := "character_geeked_comedown"
+const ZOOMER    := "character_geeked_zoomer"
+const DAZED     := "character_geeked_dazed"
+# All 15 GEEKED characters — being in this list enables the green haze, the horde,
+# and boss theming whenever one is selected (the pure-stat chars have no bespoke
+# per-frame mechanic, just their Effect-based identity).
+const GEEKED_CHARS := [
+	BLAZED, MUNCHIES, BRAINFOG, COUCHLOCK, COMEDOWN, ZOOMER, DAZED,
+	"character_geeked_the_plug", "character_geeked_paranoia", "character_geeked_lightweight",
+	"character_geeked_haze", "character_geeked_kush", "character_geeked_snackwave",
+	"character_geeked_cottonmouth", "character_geeked_muncher",
+]
+
+# THE COMEDOWN — rage scales with MISSING hp (+% damage), capped.
+const COMEDOWN_MAX_BONUS := 300
+# ZOOMER — huge output WHILE MOVING (opposite of COUCH LOCK).
+const ZOOM_PAYLOAD := {"stat_percent_damage": 140, "stat_attack_speed": 120, "stat_crit_chance": 20}
 
 const AMP_KEY := KEY_F10                       # F9/F8 left free for the ShopAdvisor mod
 const AMP_SAVE := "user://gavilan_geeked_amp.save"
@@ -136,6 +152,8 @@ func _state(idx: int) -> Dictionary:
 			"hunger": HUNGER_MAX, "starve_t": 0.0, "healed_wired": false,
 			"turret_on": false, "still_t": 0.0, "last_pos": Vector2.ZERO,
 			"fog_wave": -1, "fog_buff": null,
+			"cd_t": 0.0, "cd_applied": 0,
+			"zoom_on": false, "z_move_t": 0.0, "z_last_pos": Vector2.ZERO,
 		}
 	return _st[idx]
 
@@ -232,8 +250,13 @@ func on_player_ready(p) -> void:
 	s.still_t = 0.0
 	s.starve_t = 0.0
 	s.hunger = HUNGER_MAX
+	s.cd_t = 0.0
+	s.cd_applied = 0            # temp stats clear between waves -> re-derive fresh
+	s.zoom_on = false
+	s.z_move_t = 0.0
 	if "global_position" in p:
 		s.last_pos = p.global_position
+		s.z_last_pos = p.global_position
 	# re-apply the F10 amp if it's on (fresh effects dict each run).
 	if enabled:
 		_amp_apply_index(idx)
@@ -294,6 +317,9 @@ func _process(delta: float) -> void:
 			MUNCHIES:  _update_munchies(p, idx, delta)
 			BRAINFOG:  _update_brainfog(p, idx, delta)
 			COUCHLOCK: _update_couchlock(p, idx, delta)
+			COMEDOWN:  _update_comedown(p, idx, delta)
+			ZOOMER:    _update_zoomer(p, idx, delta)
+			DAZED:     _update_brainfog(p, idx, delta)  # aliased chaos rolls
 
 	_update_hud()
 
@@ -388,6 +414,51 @@ func _update_couchlock(p, idx: int, delta: float) -> void:
 		if s.still_t >= STILL_ARM and not s.turret_on:
 			_temp_add(TURRET_PAYLOAD, idx)
 			s.turret_on = true
+
+
+# --- THE COMEDOWN ------------------------------------------------------------
+# Rage scales with MISSING hp: a temp +% damage that grows as you drop. Adjusted
+# by delta so add/remove balance exactly; cd_applied resets each wave (temp stats
+# clear between waves), so it always re-derives from live HP.
+func _update_comedown(p, idx: int, delta: float) -> void:
+	if not ("current_stats" in p) or p.current_stats == null:
+		return
+	if not ("max_stats" in p) or p.max_stats == null:
+		return
+	var s = _state(idx)
+	s.cd_t += delta
+	if s.cd_t < 0.25:
+		return
+	s.cd_t = 0.0
+	var maxh = max(1, int(p.max_stats.health))
+	var hp = int(p.current_stats.health)
+	var missing = clamp(1.0 - float(hp) / float(maxh), 0.0, 1.0)
+	var target = int(missing * COMEDOWN_MAX_BONUS)
+	var applied = int(s.cd_applied)
+	if target != applied:
+		TempStats.add_stat(_hash("stat_percent_damage"), target - applied, idx)
+		s.cd_applied = target
+		_recalc(idx)
+
+
+# --- ZOOMER ------------------------------------------------------------------
+# Huge output WHILE MOVING (the inverse of COUCH LOCK).
+func _update_zoomer(p, idx: int, delta: float) -> void:
+	if not ("global_position" in p):
+		return
+	var s = _state(idx)
+	var moved = p.global_position.distance_to(s.z_last_pos) > STILL_EPS
+	s.z_last_pos = p.global_position
+	if moved:
+		s.z_move_t += delta
+		if s.z_move_t >= 0.1 and not s.zoom_on:
+			_temp_add(ZOOM_PAYLOAD, idx)
+			s.zoom_on = true
+	else:
+		s.z_move_t = 0.0
+		if s.zoom_on:
+			_temp_remove(ZOOM_PAYLOAD, idx)
+			s.zoom_on = false
 
 
 # --- boss theming (best-effort) ---------------------------------------------

@@ -125,12 +125,51 @@ def item_icon(name, color, symbol):
     save(img, os.path.join(ASSETS, "items", name + ".png"))
 
 
+def arena_bg(name, base, accent):
+    """A chunky, tiled, green-hazy arena backdrop (drawn low-res, upscaled big)."""
+    lo = 48
+    img = Image.new("RGBA", (lo, lo), base + (255,))
+    d = ImageDraw.Draw(img)
+    # checker floor
+    for gy in range(0, lo, 6):
+        for gx in range(0, lo, 6):
+            if ((gx // 6) + (gy // 6)) % 2 == 0:
+                c = tuple(min(255, int(base[i] * 1.12)) for i in range(3))
+                d.rectangle([gx, gy, gx + 5, gy + 5], fill=c + (255,))
+    # haze blobs
+    for (cx, cy, r, a) in [(12, 14, 16, 60), (36, 30, 20, 50), (24, 40, 22, 40)]:
+        blob = Image.new("RGBA", (lo, lo), (0, 0, 0, 0))
+        ImageDraw.Draw(blob).ellipse([cx - r, cy - r, cx + r, cy + r], fill=accent + (a,))
+        img = Image.alpha_composite(img, blob)
+    # scattered smoke wisps
+    d = ImageDraw.Draw(img)
+    for (x, y) in [(8, 8), (40, 10), (30, 38), (14, 34), (42, 42)]:
+        d.arc([x, y, x + 6, y + 6], 0, 300, fill=accent + (140,), width=1)
+    out = os.path.join(ASSETS, "backgrounds", name + ".png")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    img.resize((768, 768), Image.NEAREST).save(out)
+    print("  wrote", os.path.relpath(out, ROOT))
+
+
 def main():
     print("characters:")
-    char_icon("blazed", (196, 84, 60), "potato", with_leaf=True)      # fiery red-brown + leaf
+    # --- the anchors ---
+    char_icon("blazed", (196, 84, 60), "potato", with_leaf=True)       # fiery red-brown + leaf
     char_icon("munchies", (214, 160, 84), "burger")                    # snack tan
     char_icon("brainfog", (150, 110, 200), "swirl")                    # hazy purple
     char_icon("couchlock", (96, 120, 150), "block")                    # heavy slate
+    # --- the extended roster (11) ---
+    char_icon("the_plug", (90, 190, 90), "potato", with_leaf=True)     # dealer green
+    char_icon("paranoia", (150, 90, 200), "swirl")                     # jittery violet
+    char_icon("comedown", (120, 120, 128), "potato")                   # drained grey
+    char_icon("zoomer", (90, 210, 220), "potato")                      # speed cyan
+    char_icon("lightweight", (220, 225, 200), "potato")               # pale, fragile
+    char_icon("haze", (78, 160, 84), "swirl")                          # deep haze green
+    char_icon("kush", (110, 180, 96), "potato", with_leaf=True)        # zen green + leaf
+    char_icon("snackwave", (230, 150, 70), "block")                    # engineer orange
+    char_icon("cottonmouth", (200, 180, 130), "potato")               # dry tan
+    char_icon("muncher", (96, 176, 88), "potato")                      # big green
+    char_icon("dazed", (200, 100, 190), "swirl")                       # dazed magenta
     print("items:")
     item_icon("dopamine_hit", GREEN, "pill")
     item_icon("dank_nug", GREEN, "nug")
@@ -139,6 +178,15 @@ def main():
     item_icon("couch_cushion", (150, 96, 178), "cushion")
     item_icon("eye_drops", (120, 210, 235), "drops")
     item_icon("brain_haze", (150, 110, 200), "haze")
+    item_icon("comedown_crash", (120, 120, 128), "pill")
+    item_icon("pizza_slice", (214, 160, 84), "burger")
+    item_icon("lava_lamp", (150, 96, 178), "haze")
+    item_icon("energy_drink", (120, 210, 235), "drops")
+    item_icon("gas_mask", (78, 160, 84), "nug")
+    item_icon("fat_stack", (90, 190, 90), "papers")
+    print("backgrounds:")
+    arena_bg("arena_haze", (26, 40, 26), (120, 210, 90))
+    arena_bg("arena_couch", (34, 30, 42), (150, 96, 178))
     print("done.")
 
 

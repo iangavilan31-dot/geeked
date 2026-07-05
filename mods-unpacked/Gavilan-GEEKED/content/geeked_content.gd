@@ -43,6 +43,7 @@ const W_SMG          := "res://weapons/ranged/smg/1/smg_data.tres"              
 const W_FIST         := "res://weapons/melee/fist/1/fist_data.tres"                       # -> GEEKED Fist (melee brrrt)
 const W_SWORD        := "res://weapons/melee/sword/2/sword_2_data.tres"                   # -> GEEKED Sword (big hits)
 const W_ROCKET       := "res://weapons/ranged/rocket_launcher/2/rocket_launcher_2_data.tres" # -> GEEKED Launcher (AoE)
+const W_SHOTGUN      := "res://weapons/ranged/double_barrel_shotgun/1/double_barrel_shotgun_data.tres" # -> Fart Cannon (knockback burst)
 
 # --- guaranteed-in-PCK fallback icons (used if the mod PNG can't load) --------
 const FB_ICON_BLAZED    := "res://items/characters/crazy/crazy_icon.png"
@@ -95,6 +96,11 @@ func _register_weapons() -> Dictionary:
 		"Couch Lock", 1, {"dmg_mult": 2.4, "crit": 1.0, "cd_mult": 0.9, "kb_add": 600})
 	if couch != null:
 		out["couch_lock"] = couch
+
+	var fart = _dup_weapon(W_SHOTGUN, "weapon_geeked_fart_cannon", "geeked_fart_cannon",
+		"Fart Cannon", 1, {"dmg_mult": 2.3, "crit": 1.0, "cd_mult": 1.0, "kb_add": 3000})
+	if fart != null:
+		out["fart_cannon"] = fart
 
 	# --- GEEKED weapon tier (hit-like-a-truck, always-crit, brrrt) -----------
 	var wand = _dup_weapon(W_WAND, "weapon_geeked_wand", "geeked_wand",
@@ -206,6 +212,24 @@ func _register_items() -> void:
 		["stat_luck", 20], ["pickup_range", 40]])                    # loot vacuum
 	_register_item("item_geeked_brain_haze", "Brain Haze", FB_ICON_ITEM_B, 2, [
 		["stat_elemental_damage", 18], ["stat_dodge", 6]])
+	# comedown set — pay later
+	_register_item("item_geeked_comedown_crash", "Comedown Crash", FB_ICON_ITEM_A, 2, [
+		["stat_percent_damage", 30], ["stat_max_hp", -8], ["stat_speed", -4]])
+	# munchies set — feast
+	_register_item("item_geeked_pizza_slice", "Pizza Slice", FB_ICON_ITEM_B, 1, [
+		["stat_lifesteal", 3], ["stat_max_hp", 18], ["stat_hp_regeneration", 2]])
+	# haze set — trippy
+	_register_item("item_geeked_lava_lamp", "Lava Lamp", FB_ICON_ITEM_B, 2, [
+		["stat_elemental_damage", 24], ["stat_luck", 20]])
+	# dopamine set — go fast
+	_register_item("item_geeked_energy_drink", "Energy Drink", FB_ICON_ITEM_C, 1, [
+		["stat_attack_speed", 18], ["stat_speed", 8], ["stat_max_hp", -4]])
+	# haze set — defense
+	_register_item("item_geeked_gas_mask", "Gas Mask", FB_ICON_ITEM_C, 2, [
+		["stat_armor", 5], ["stat_dodge", 8]])
+	# economy set — bankroll
+	_register_item("item_geeked_fat_stack", "Fat Stack", FB_ICON_ITEM_A, 2, [
+		["stat_harvesting", 25], ["stat_luck", 25], ["items_price", -10]])
 	_log("items registered: %d" % _n_items)
 
 
@@ -277,6 +301,85 @@ func _register_characters(weapons: Dictionary) -> void:
 		 ["stat_ranged_damage", 20], ["knockback", 300], ["stat_speed", -6]],
 		_starters(weapons, ["couch_lock", "geeked_launcher"]),
 		["stat_ranged_damage", "stat_engineering"])
+
+	# --- THE EXTENDED ROSTER (11 more, distinct identities) ------------------
+
+	# THE PLUG — economy king: loot vacuum, luck, harvesting, cheap shop.
+	_register_character("character_geeked_the_plug", "THE PLUG", "res://items/characters/glutton/glutton_icon.png",
+		[["stat_harvesting", 60], ["stat_luck", 80], ["pickup_range", 250],
+		 ["items_price", -20], ["stat_percent_damage", 10]],
+		_starters(weapons, ["geeked_smg", "fart_cannon"]),
+		["stat_harvesting", "stat_luck"])
+
+	# PARANOIA — twitchy dodge/speed glass cannon (haze aura via dodge).
+	_register_character("character_geeked_paranoia", "PARANOIA", "res://items/characters/mage/mage_icon.png",
+		[["stat_dodge", 25], ["stat_speed", 40], ["stat_attack_speed", 40],
+		 ["stat_crit_chance", 15], ["stat_max_hp", -20], ["stat_armor", -6]],
+		_starters(weapons, ["geeked_wand", "geeked_smg"]),
+		["stat_dodge", "stat_speed"])
+
+	# THE COMEDOWN — rages at low HP (mechanic: inverse-HP damage).
+	_register_character("character_geeked_comedown", "THE COMEDOWN", "res://items/characters/crazy/crazy_icon.png",
+		[["stat_max_hp", 30], ["stat_percent_damage", 15], ["stat_lifesteal", 3],
+		 ["stat_armor", 6], ["stat_dodge", 8]],
+		_starters(weapons, ["geeked_sword", "geeked_fist"]),
+		["stat_melee_damage", "stat_lifesteal"])
+
+	# ZOOMER — speed demon: huge damage WHILE MOVING (mechanic).
+	_register_character("character_geeked_zoomer", "ZOOMER", "res://items/characters/gladiator/gladiator_icon.png",
+		[["stat_speed", 80], ["pickup_range", 200], ["stat_attack_speed", 30],
+		 ["stat_dodge", 12], ["stat_max_hp", -10]],
+		_starters(weapons, ["geeked_fist", "geeked_smg"]),
+		["stat_speed", "stat_melee_damage"])
+
+	# LIGHTWEIGHT — extreme glass cannon (tiny HP, insane damage).
+	_register_character("character_geeked_lightweight", "LIGHTWEIGHT", "res://items/characters/mage/mage_icon.png",
+		[["stat_percent_damage", 90], ["stat_crit_chance", 30], ["stat_crit_damage", 60],
+		 ["stat_dodge", 20], ["stat_max_hp", -40], ["stat_armor", -10]],
+		_starters(weapons, ["geeked_wand", "geeked_sword"]),
+		["stat_percent_damage", "stat_crit_chance"])
+
+	# HAZE — elemental/burn specialist, hazy defense.
+	_register_character("character_geeked_haze", "HAZE", "res://items/characters/lich/lich_icon.png",
+		[["stat_elemental_damage", 60], ["stat_range", 60], ["stat_dodge", 12],
+		 ["stat_luck", 30], ["stat_max_hp", 10]],
+		_starters(weapons, ["bong_rip", "geeked_wand"]),
+		["stat_elemental_damage", "stat_range"])
+
+	# KUSH — zen monk: regen + dodge, calm and durable.
+	_register_character("character_geeked_kush", "KUSH", "res://items/characters/well_rounded/well_rounded_icon.png",
+		[["stat_hp_regeneration", 8], ["stat_dodge", 18], ["stat_max_hp", 50],
+		 ["stat_armor", 8], ["stat_lifesteal", 2]],
+		_starters(weapons, ["geeked_sword", "munchies_launcher"]),
+		["hp_regeneration", "stat_dodge"])
+
+	# SNACKWAVE — engineer: turrets and structures slap.
+	_register_character("character_geeked_snackwave", "SNACKWAVE", "res://items/characters/technomage/technomage_icon.png",
+		[["stat_engineering", 100], ["stat_range", 40], ["stat_max_hp", 30],
+		 ["stat_luck", 30]],
+		_starters(weapons, ["geeked_launcher", "geeked_smg"]),
+		["stat_engineering", "stat_range"])
+
+	# COTTONMOUTH — ranged crit sharpshooter, dry and precise.
+	_register_character("character_geeked_cottonmouth", "COTTONMOUTH", "res://items/characters/soldier/soldier_icon.png",
+		[["stat_ranged_damage", 50], ["stat_crit_chance", 25], ["stat_crit_damage", 40],
+		 ["stat_range", 80], ["stat_attack_speed", 20], ["stat_max_hp", -10]],
+		_starters(weapons, ["geeked_smg", "bong_rip"]),
+		["stat_ranged_damage", "stat_crit_chance"])
+
+	# THE MUNCHER — giant tank: enormous HP/armor, slow, huge knockback.
+	_register_character("character_geeked_muncher", "THE MUNCHER", "res://items/characters/bull/bull_icon.png",
+		[["stat_max_hp", 160], ["stat_armor", 20], ["knockback", 500],
+		 ["stat_melee_damage", 40], ["stat_speed", -14], ["stat_attack_speed", -10]],
+		_starters(weapons, ["fart_cannon", "geeked_fist"]),
+		["stat_max_hp", "stat_melee_damage"])
+
+	# DAZED — pure chaos (mechanic: random wave buff, aliased to BRAIN FOG).
+	_register_character("character_geeked_dazed", "DAZED", "res://items/characters/crazy/crazy_icon.png",
+		[["stat_luck", 100], ["stat_percent_damage", 20], ["stat_dodge", 10],
+		 ["xp_gain", 40], ["stat_max_hp", 20]],
+		_starters(weapons, ["geeked_sword", "geeked_wand"]),
+		["stat_luck", "stat_percent_damage"])
 
 	_log("characters registered: %d" % _n_chars)
 
