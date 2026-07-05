@@ -15,13 +15,13 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
 | # | Phase | Status |
 |---|---|---|
 | 0 | Inventory + self-contained scaffold, mod loads, opt-in | ✅ DONE |
-| 1 | 4 characters registered + selectable | ✅ DONE (built, parse-clean) |
+| 1 | **15 characters** registered + selectable | ✅ DONE (built, parse-clean) |
 | 2 | BLAZED HIGH meter + MAX DOPAMINE burst | ✅ DONE |
-| 3 | Signature weapons (Bong Rip / Munchies Launcher / Couch Lock) | ✅ DONE (retuned real weapons) |
-| 4 | Remaining 3 characters + GEEKED weapon tier + items | ✅ DONE |
+| 3 | Signature weapons (Bong Rip / Munchies Launcher / Couch Lock / Fart Cannon) | ✅ DONE (retuned real weapons) |
+| 4 | Full roster + GEEKED weapon tier + 13 items | ✅ DONE |
 | 5 | Enemy horde + green theming, clean name tags | ✅ horde/theming DONE; sprite reskins = art-swap |
 | 6 | Boss(es) — 1–2 fully, stub rest | ◐ PARTIAL (green tint + buff + themed name; new boss scenes = TODO) |
-| 7 | `GEEKED_ART_SPEC.md` + placeholder→final pipeline | ✅ DONE |
+| 7 | Theme/art/**music** pass (`GEEKED_ART_SPEC.md` + placeholders) | ✅ DONE (icons + backdrops + 5 WAVs, all swap-in) |
 | 8 | Polish: global green haze, killable balance, checklist | ✅ DONE |
 
 ---
@@ -29,31 +29,44 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
 ## What's DONE (built + static-checked)
 
 **Content (registered programmatically into `ItemService` + `ProgressData`):**
-- **4 selectable characters** — BLAZED, MUNCHIES, BRAIN FOG, COUCH LOCK. Real `Effect`
-  resources give each a distinct stat identity (shown on the select screen); each starts
-  with signature + GEEKED weapons. Default potato body (empty `item_appearances` = never
-  invisible) + unique placeholder icons.
-- **3 signature weapons** — Bong Rip (flamethrower base: piercing smoke), Munchies Launcher
-  (medical-gun base: heals in splash), Couch Lock (taser base: lock-down). Duplicated from
-  real base weapons (`.duplicate(true)`), retuned (always-crit, big damage, super-punch
-  knockback), `upgrades_into` cleared so no weird tier chains.
+- **15 selectable characters** — anchors BLAZED / MUNCHIES / BRAIN FOG / COUCH LOCK plus
+  THE PLUG, PARANOIA, THE COMEDOWN, ZOOMER, LIGHTWEIGHT, HAZE, KUSH, SNACKWAVE,
+  COTTONMOUTH, THE MUNCHER, DAZED. Real `Effect` resources give each a distinct stat
+  identity (shown on the select screen); each starts with signature + GEEKED weapons.
+  Default potato body (empty `item_appearances` = never invisible) + unique placeholder
+  icons.
+- **4 signature weapons** — Bong Rip (flamethrower base: piercing smoke), Munchies Launcher
+  (medical-gun base: heals in splash), Couch Lock (taser base: lock-down), Fart Cannon
+  (double-barrel base: +3000 knockback burst). Duplicated from real base weapons
+  (`.duplicate(true)`), retuned (always-crit, big damage, super-punch knockback),
+  `upgrades_into` cleared so no weird tier chains.
 - **GEEKED weapon tier** — GEEKED SMG / Fist / Sword / Wand / Launcher (hit-like-a-truck,
   always-crit, brrrt cooldowns). Appear in shop (unlocked).
-- **7 geek-themed items** — Dopamine Hit, Dank Nug, The Munchies, Rolling Papers, Couch
-  Cushion, Eye Drops, Brain Haze (dopamine/haze/munchies/comedown synergies), via
+- **13 geek-themed items** — Dopamine Hit, Dank Nug, The Munchies, Rolling Papers, Couch
+  Cushion, Eye Drops, Brain Haze, Comedown Crash, Pizza Slice, Lava Lamp, Energy Drink,
+  Gas Mask, Fat Stack (dopamine/haze/munchies/comedown/economy synergies), via
   `ItemService.add_mod_item` (handles unlock).
+- **GEEKED weapon tier** — SMG / Fist / Sword / Wand / Launcher (always-crit, truck damage).
 
 **Mechanics (`GeekedBrain`, game-native paths):**
 - **BLAZED** — HIGH meter fills on kills (spawner `enemy_number_updated` deltas) + passive;
-  full → **MAX DOPAMINE** temporary overdrive (`TempStats`) + green screen flash + banner,
-  then resets. HUD meter.
+  full → **MAX DOPAMINE** temporary overdrive (`TempStats`) + green screen flash + burst
+  SFX + banner, then resets. HUD meter.
 - **MUNCHIES** — hunger meter decays; healing (the `healed` signal — its innate lifesteal)
   refills it; empty → HP ticks toward **1** (killable, never undead — floors at 1 the same
   `current_stats.health` field `take_damage` writes). HUD meter.
-- **BRAIN FOG** — rolls one of 6 strong buffs each wave (`TempStats`) + haze; glass-cannon
-  base stats. Banner shows the roll.
+- **BRAIN FOG** (and **DAZED**, aliased) — rolls one of 6 strong buffs each wave
+  (`TempStats`) + haze; glass-cannon base stats. Banner shows the roll.
 - **COUCH LOCK** — turret: standing still ≥0.15s applies a big attack-speed/damage temp
   payload; moving removes it (position-delta gated).
+- **THE COMEDOWN** — rage scales with missing HP (temp +% damage up to +300%, delta-balanced,
+  re-derived each wave). **ZOOMER** — inverse turret: big output *while moving*.
+- The other 8 chars are distinct **pure stat-identity** builds (like many base characters).
+
+**Audio (music/SFX pass):**
+- Runtime WAV→`AudioStreamSample` loader (header-sliced, no import). Looping mellow track
+  while geeked; MAX DOPAMINE burst SFX; F10 toggle SFX. 5 placeholder WAVs; guarded (silent
+  if a file can't load). Backdrops + audio cues spec'd for swap-in.
 - **F10 GLOBAL AMP** — opt-in juice on ANY character (stamped payload on RunData effects,
   proven pattern), **state saved to disk** (`user://gavilan_geeked_amp.save`), re-applied
   each run.
@@ -106,9 +119,10 @@ logged + skipped, never fatal.
 1. `pwsh ./deploy.ps1` → co-loads `dist/Gavilan-GEEKED.zip` into a subscribed Workshop
    folder (or `-NoWorkshop` then publish). Launch Brotato **via Steam**.
 2. Boot log clean? `%APPDATA%\Brotato\gavilan_geeked_debug.log` shows `content registered:
-   chars=4 weapons=8 items=7` and `GeekedBrain node added`, no `NULL (parse error)`.
-3. Character select lists **BLAZED / MUNCHIES / BRAIN FOG / COUCH LOCK** with icons + stat
-   effects. Each is selectable and starts a run.
+   chars=15 weapons=9 items=13` and `GeekedBrain node added`, no `NULL (parse error)`.
+3. Character select lists all **15** GEEKED characters (BLAZED / MUNCHIES / BRAIN FOG /
+   COUCH LOCK + THE PLUG / PARANOIA / THE COMEDOWN / ZOOMER / LIGHTWEIGHT / HAZE / KUSH /
+   SNACKWAVE / COTTONMOUTH / THE MUNCHER / DAZED) with icons + stat effects. Each selectable.
 4. **BLAZED:** HIGH meter fills as you kill → MAX DOPAMINE burst + green flash; you feel
    juiced but can still die.
 5. **MUNCHIES:** stop fighting → hunger empties → HP ticks down to 1; kill/heal to refill.

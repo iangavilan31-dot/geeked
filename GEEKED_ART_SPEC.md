@@ -50,6 +50,17 @@ ship so the mod is playable now.
 | `munchies` | a round happy potato hugging a dripping green-tinted burger, cheeks full, crumbs, tan `#D6A054` tones |
 | `brainfog` | a spaced-out potato wizard, swirling `#966EC8` fog for a face, hollow glowing eyes, wisps of green smoke |
 | `couchlock` | a heavy slate-blue `#607896` potato sunk into a couch cushion, droopy eyes, immovable, tiny green haze |
+| `the_plug` | a slick green potato dealer, gold chains, fanning a wad of cash, sly grin, `#5ABE5A` |
+| `paranoia` | a wide-eyed jittery violet `#966EC8` potato, darting pupils, faint motion afterimages, cold sweat |
+| `comedown` | a drained grey `#787880` potato, heavy eye-bags, slumped, the color washed out — post-high crash |
+| `zoomer` | a cyan `#5AD2DC` potato mid-sprint, motion streaks, wind-swept, hyper wide grin |
+| `lightweight` | a pale, almost translucent fragile potato, wobbly, tiny, one puff away from tipping over |
+| `haze` | a deep-green `#4EA054` potato wreathed in thick swirling smoke, half-hidden, glowing eyes |
+| `kush` | a serene green potato in a lotus pose, eyes closed, a single leaf halo, zen calm `#6EB460` |
+| `snackwave` | an orange `#E69646` engineer potato with a tiny turret pal, goggles, snack-crumb bandolier |
+| `cottonmouth` | a dry tan `#C8B482` cowboy-ish potato, parched, squinting, a single ranged sidearm |
+| `muncher` | a HUGE green potato-titan, tiny angry eyes, mouth full, dwarfs the frame |
+| `dazed` | a magenta `#C864BE` spiral-eyed potato, wobbling, stars circling its head |
 
 ## 2. Character body skins (OPTIONAL — advanced, not required tonight)
 
@@ -118,7 +129,41 @@ Ship at least 1–2; theme via green tint + buffed stats + a themed name over th
 
 ---
 
-## 6. Swap procedure (zero code)
+## 6. Backgrounds / arena backdrops
+
+Two placeholders ship (`assets/backgrounds/arena_haze.png`, `arena_couch.png`, 768²).
+They are art-only for now (live arena-background swap is a follow-up hook — set the
+zone's background texture from an extension). Prompts:
+
+| name | subject prompt |
+|---|---|
+| `arena_haze` | a top-down Brotato arena floor drenched in weed-green haze, faint checker tiles, drifting smoke, glowing spore motes, seamless-tileable |
+| `arena_couch` | a top-down arena that's a giant living-room rug + couch edges, lava-lamp glow, purple `#966EC8` + green haze, cozy stoner den |
+
+- **Tileable** if possible (arena scrolls). Keep contrast LOW so entities read on top.
+
+## 7. Audio / music cues
+
+Five placeholder WAVs ship (`assets/audio/*.wav`, 22050 Hz / 16-bit / mono) and are
+runtime-loaded (header-sliced → `AudioStreamSample`, no import). Replace with same
+filenames. Music plays while a GEEKED char is active or the F10 amp is on.
+
+| file | cue | brief (for a composer / gen tool) |
+|---|---|---|
+| `geeked_loop.wav` | background loop | mellow lo-fi stoner hip-hop, ~84 BPM, wobbly sub-bass, lazy square-lead arpeggio, dusty hats; **seamless loop**, ~4–8 s |
+| `sfx_burst.wav` | MAX DOPAMINE burst | euphoric rising sweep + airy whoosh, ~0.5 s, big and bright |
+| `sfx_toggle.wav` | F10 amp on/off | short two-tone confirm blip, ~0.15 s |
+| `sfx_level.wav` | level-up | happy ascending 4-note arpeggio, ~0.4 s |
+| `sfx_hit.wav` | impact | soft thok/click, ~0.08 s |
+
+## 8. UI reskin
+
+Native-feeling GEEKED UI already in code: green haze overlay, HIGH/HUNGER HUD meters
+(green→amber/red), MAX DOPAMINE + BRAIN FOG banners in the base outline font, green
+`#A7F070` accents. For a deeper reskin, swap the placeholder icons above and (optional)
+recolor menu accents to the palette — keep base-game tags (no meme name tags).
+
+## 9. Swap procedure (zero code)
 
 1. Generate the asset per the prompt + §0 constraints.
 2. Save to the **exact path + filename** above (RGBA PNG, transparent bg).

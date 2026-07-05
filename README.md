@@ -1,9 +1,9 @@
 # GEEKED
 
 A stoner/geek DLC-flavored expansion for **Brotato** (v1.1.15.4, Godot 3.5) — a
-self-contained **ModLoader** mod. Four new characters, signature weapons, a GEEKED
-weapon tier, geek-themed items, a governed wall-of-mobs, and geek-themed boss theming.
-**MAX DOPAMINE, still killable.**
+self-contained **ModLoader** mod. **15 new characters**, signature weapons, a GEEKED
+weapon tier, geek-themed items, a governed wall-of-mobs, geek-themed boss theming, and a
+green-haze theme with a music/SFX pass. **MAX DOPAMINE, still killable.**
 
 > Official-DLC feel, not moddy. Base game is **100% untouched** unless you pick a GEEKED
 > character or press **F10**. Decoupled from the ShopAdvisor mod and Project Sprout.
@@ -16,6 +16,11 @@ weapon tier, geek-themed items, a governed wall-of-mobs, and geek-themed boss th
 | **MUNCHIES** | lifesteal snowball | **hunger** drains unless fighting heals you — feast or starve (HP ticks to 1) |
 | **BRAIN FOG** | high-variance glass cannon | rolls a **random strong buff each wave** + haze |
 | **COUCH LOCK** | turret | huge output **while standing still**; moving cuts it |
+
+Plus 11 more: **THE PLUG** (economy king), **PARANOIA** (dodge glass), **THE COMEDOWN**
+(rages at low HP), **ZOOMER** (damage while moving), **LIGHTWEIGHT** (extreme glass),
+**HAZE** (elemental/burn), **KUSH** (zen regen), **SNACKWAVE** (engineer), **COTTONMOUTH**
+(ranged crit), **THE MUNCHER** (giant tank), **DAZED** (pure chaos).
 
 ## Weapons & items
 - **Signature:** Bong Rip (piercing smoke), Munchies Launcher (heals in splash), Couch Lock (lock-down).
