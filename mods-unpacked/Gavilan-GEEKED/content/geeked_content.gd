@@ -45,6 +45,11 @@ const W_SWORD        := "res://weapons/melee/sword/2/sword_2_data.tres"         
 const W_ROCKET       := "res://weapons/ranged/rocket_launcher/2/rocket_launcher_2_data.tres" # -> GEEKED Launcher (AoE)
 const W_SHOTGUN      := "res://weapons/ranged/double_barrel_shotgun/1/double_barrel_shotgun_data.tres" # -> Fart Cannon (knockback burst)
 
+# --- base BOSS data (real boss scenes -> working AI/attacks, we reskin + rename) ---
+const BOSS_INVOKER  := "res://entities/units/enemies/boss/all/invoker_data.tres"
+const BOSS_PREDATOR := "res://entities/units/enemies/boss/all/predator_data.tres"
+const N_ZONES := 6   # register each GEEKED boss for zones 0..5 so it's in the pool everywhere
+
 # --- guaranteed-in-PCK fallback icons (used if the mod PNG can't load) --------
 const FB_ICON_BLAZED    := "res://items/characters/crazy/crazy_icon.png"
 const FB_ICON_MUNCHIES  := "res://items/characters/glutton/glutton_icon.png"
@@ -57,13 +62,15 @@ const FB_ICON_ITEM_C    := "res://items/all/alien_eyes/alien_eyes_icon.png"
 var _n_chars := 0
 var _n_weapons := 0
 var _n_items := 0
+var _n_bosses := 0
 
 
 func register_all() -> String:
 	var weapons := _register_weapons()
 	_register_items()
 	_register_characters(weapons)
-	return "chars=%d weapons=%d items=%d" % [_n_chars, _n_weapons, _n_items]
+	_register_bosses()
+	return "chars=%d weapons=%d items=%d bosses=%d" % [_n_chars, _n_weapons, _n_items, _n_bosses]
 
 
 func _log(msg) -> void:
@@ -433,6 +440,54 @@ func _register_character(my_id: String, disp_name: String, fallback_icon: String
 	if not ProgressData.characters_unlocked.has(idh):
 		ProgressData.characters_unlocked.push_back(idh)
 	_n_chars += 1
+
+
+# =============================================================================
+# BOSSES  (real, finished, geek-themed — registered through the game's boss system)
+# =============================================================================
+# create_boss_wave_unit_data() resolves a boss by
+# ItemService.get_element(ItemService.bosses, hash(id)).scene — so a boss registered
+# here with a real base boss SCENE spawns and fights with full working AI/telegraphed
+# attacks. We reuse the invoker/predator scenes (guaranteed to work), give each a
+# unique id + themed name, and register it for every zone so it enters the boss pool.
+# The GeekedBrain tints it green + floats its themed name; the brain also FORCES a
+# GEEKED boss on boss waves during a GEEKED run (DebugService.spawn_specific_boss).
+func _register_bosses() -> void:
+	var invoker = load(BOSS_INVOKER)
+	var predator = load(BOSS_PREDATOR)
+	if predator == null:
+		predator = invoker  # fall back to the confirmed-loadable base
+	if invoker == null:
+		_log("boss bases FAILED to load -- no GEEKED bosses registered")
+		return
+
+	# [id, display name, base data]  — real base scenes, reskinned + renamed.
+	var defs := [
+		["boss_geeked_the_comedown", "THE COMEDOWN", predator],  # relentless chaser = the crash
+		["boss_geeked_paranoia", "PARANOIA", invoker],           # summoner = surrounded, watched
+		["boss_geeked_the_plug", "THE PLUG", invoker],           # caster = the dealer
+	]
+	for d in defs:
+		var base = d[2]
+		if base == null:
+			continue
+		# one entry per zone so get_bosses_from_zone() includes it everywhere.
+		for zone in range(N_ZONES):
+			var b = base.duplicate(true)
+			b.my_id = d[0]
+			if "name" in b:
+				b.name = d[1]
+			if "zone_id" in b:
+				b.zone_id = zone
+			if "is_boss" in b:
+				b.is_boss = true
+			if not ("scene" in b) or b.scene == null:
+				continue  # never register a boss the spawner can't instance
+			if b.has_method("_generate_hashes"):
+				b._generate_hashes()
+			ItemService.bosses.push_back(b)
+			_n_bosses += 1
+	_log("bosses registered: %d entries (%d ids x %d zones)" % [_n_bosses, defs.size(), N_ZONES])
 
 
 # =============================================================================

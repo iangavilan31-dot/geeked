@@ -105,7 +105,12 @@ const FOG_BUFFS := [
 ]
 
 const BOSS_NAMES := ["THE COMEDOWN", "PARANOIA", "THE PLUG"]
+# Real GEEKED bosses registered by geeked_content.gd. On a GEEKED run we force one
+# of these onto every boss wave via DebugService.spawn_specific_boss (only affects
+# the is_boss branch of the wave manager -> no effect on normal waves).
+const GEEKED_BOSS_IDS := ["boss_geeked_the_comedown", "boss_geeked_paranoia", "boss_geeked_the_plug"]
 var _boss_name_i := 0
+var _bosses_ok := false
 
 const COL_ON := Color("a7f070")
 const COL_OFF := Color("cbdbfc")
@@ -147,7 +152,9 @@ func _ready() -> void:
 	_build_hud()
 	_build_audio()
 	_load_amp()
-	print("[GeekedBrain] ready -- F10 = GEEKED AMP; pick a GEEKED character to get geeked")
+	# content registers bosses before the brain is added, so this is settled now.
+	_bosses_ok = _my_boss_registered(GEEKED_BOSS_IDS[0])
+	print("[GeekedBrain] ready -- F10 = GEEKED AMP; pick a GEEKED character to get geeked (bosses_ok=%s)" % str(_bosses_ok))
 
 
 # --- state -------------------------------------------------------------------
@@ -331,6 +338,7 @@ func _process(delta: float) -> void:
 
 	_update_hud()
 	_update_music()
+	_drive_boss_spawn()
 
 
 # --- BLAZED ------------------------------------------------------------------
@@ -507,6 +515,34 @@ func _tag_boss_name(e) -> void:
 		lbl.add_font_override("font", f)
 		lbl.rect_scale = Vector2(0.35, 0.35)
 	e.add_child(lbl)
+
+
+# Force a real GEEKED boss onto boss waves during a GEEKED run (rotating by wave).
+# Accesses DebugService via its autoload path so no parse-time global is needed;
+# spawn_specific_boss only fires inside the wave manager's is_boss branch, so normal
+# waves are untouched. Restores base behavior when GEEKED is off.
+func _drive_boss_spawn() -> void:
+	if not _bosses_ok:
+		return
+	var dbs = get_node_or_null("/root/DebugService")
+	if dbs == null or not ("spawn_specific_boss" in dbs):
+		return
+	if _any_geeked_active():
+		var w = 0
+		if RunData != null and "current_wave" in RunData:
+			w = int(RunData.current_wave)
+		dbs.spawn_specific_boss = GEEKED_BOSS_IDS[w % GEEKED_BOSS_IDS.size()]
+	elif str(dbs.spawn_specific_boss) in GEEKED_BOSS_IDS:
+		dbs.spawn_specific_boss = ""   # we set it; hand control back to the base game
+
+
+func _my_boss_registered(id: String) -> bool:
+	if ItemService == null or ItemService.bosses == null:
+		return false
+	for b in ItemService.bosses:
+		if b != null and ("my_id" in b) and str(b.my_id) == id:
+			return true
+	return false
 
 
 # --- temp-stat helpers (game-native path) -----------------------------------

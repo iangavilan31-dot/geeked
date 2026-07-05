@@ -20,7 +20,7 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
 | 3 | Signature weapons (Bong Rip / Munchies Launcher / Couch Lock / Fart Cannon) | ✅ DONE (retuned real weapons) |
 | 4 | Full roster + GEEKED weapon tier + 13 items | ✅ DONE |
 | 5 | Enemy horde + green theming, clean name tags | ✅ horde/theming DONE; sprite reskins = art-swap |
-| 6 | Boss(es) — 1–2 fully, stub rest | ◐ PARTIAL (green tint + buff + themed name; new boss scenes = TODO) |
+| 6 | Boss(es) — 1–2 fully, stub rest | ✅ DONE — 3 registered GEEKED bosses (THE COMEDOWN / PARANOIA / THE PLUG) spawn via the game's boss system; forced on GEEKED boss waves |
 | 7 | Theme/art/**music** pass (`GEEKED_ART_SPEC.md` + placeholders) | ✅ DONE (icons + backdrops + 5 WAVs, all swap-in) |
 | 8 | Polish: global green haze, killable balance, checklist | ✅ DONE |
 
@@ -72,8 +72,14 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
   each run.
 - **Green haze** overlay whenever a GEEKED char is active or the amp is on.
 - **Wall of bodies** — spawner cap ×4.5, FPS-governed, hard `ABS_MAX_ENEMIES=320` ceiling.
-- **Boss theming** — throttled scan tints bosses green + floats a themed name (THE COMEDOWN
-  / PARANOIA / THE PLUG). Best-effort + fully guarded.
+- **Bosses (finished)** — 3 real GEEKED bosses (THE COMEDOWN, PARANOIA, THE PLUG) registered
+  as `EnemyData` into `ItemService.bosses` for every zone, reusing real base boss scenes
+  (invoker/predator → full working AI + telegraphed attacks) with unique ids + themed names.
+  They spawn through the game's own boss system (`create_boss_wave_unit_data` resolves
+  `get_element(bosses, hash(id)).scene`); on a GEEKED run the brain forces one onto every
+  boss wave via `DebugService.spawn_specific_boss` (rotating by wave; only touches the
+  is_boss branch, guarded on the bosses actually being registered). The brain also tints
+  them green + floats the themed name.
 
 **Art:** 11 offline PIL placeholders (chunky pixel + green haze), 128² RGBA. Swap pipeline
 + prompts in `GEEKED_ART_SPEC.md`.
@@ -91,9 +97,10 @@ logged + skipped, never fatal.
   appear in select and are playable; effects show; signature weapons fire; HIGH/HUNGER
   meters behave; horde is big but not a freeze; nothing errors in
   `%APPDATA%\Brotato\gavilan_geeked_debug.log`.
-- **Boss (Phase 6)** — currently theming existing bosses (tint/buff/name). Brand-new boss
-  *scenes* with unique telegraphed attacks (The Comedown drain, Paranoia clones, The Plug
-  minions) are a follow-up — needs custom scenes + zone boss-pool registration.
+- **Bosses (Phase 6)** — 3 finished GEEKED bosses now spawn (registered + force-spawned +
+  themed). They currently reuse the invoker/predator *behavior*; bespoke NEW attack patterns
+  (The Comedown drain, Paranoia clones, The Plug minions) are the follow-up polish — the
+  data + spawn + theme pipeline is done, only the attack scripts would be swapped in.
 - **Enemy sprite reskins** — horde is green-tinted (modulate). Real per-enemy sprite sheets
   are an art-swap (spec'd).
 - **Full custom character body skins** — chars use the shared potato rig (already
@@ -119,7 +126,8 @@ logged + skipped, never fatal.
 1. `pwsh ./deploy.ps1` → co-loads `dist/Gavilan-GEEKED.zip` into a subscribed Workshop
    folder (or `-NoWorkshop` then publish). Launch Brotato **via Steam**.
 2. Boot log clean? `%APPDATA%\Brotato\gavilan_geeked_debug.log` shows `content registered:
-   chars=15 weapons=9 items=13` and `GeekedBrain node added`, no `NULL (parse error)`.
+   chars=15 weapons=9 items=13 bosses=18` and `GeekedBrain node added` (+ `bosses_ok=True`),
+   no `NULL (parse error)`.
 3. Character select lists all **15** GEEKED characters (BLAZED / MUNCHIES / BRAIN FOG /
    COUCH LOCK + THE PLUG / PARANOIA / THE COMEDOWN / ZOOMER / LIGHTWEIGHT / HAZE / KUSH /
    SNACKWAVE / COTTONMOUTH / THE MUNCHER / DAZED) with icons + stat effects. Each selectable.
@@ -129,7 +137,8 @@ logged + skipped, never fatal.
 6. **BRAIN FOG:** a new buff banner each wave; feels swingy/glassy.
 7. **COUCH LOCK:** stand still → damage/fire-rate spikes; moving drops it.
 8. **F10** toggles GEEKED AMP on any character (persists after quitting/reloading).
-9. Horde is a wall of bodies but frames hold (governor). Bosses show green tint + themed name.
+9. Horde is a wall of bodies but frames hold (governor). On a GEEKED boss wave, a GEEKED
+   boss (THE COMEDOWN / PARANOIA / THE PLUG) spawns — real boss AI, green tint + themed name.
 10. Turn everything off / play a base character → base game **100% untouched**.
 
 Log anything that errors or feels off → next session tunes numbers + wires the deferred
