@@ -128,6 +128,12 @@ var _meter_fill: ColorRect = null
 var _meter_label: Label = null
 var _boss_scan_t := 0.0
 
+# audio (placeholder WAVs; runtime-loaded, header-sliced — no Godot import needed)
+const MOD_DIR := "res://mods-unpacked/Gavilan-GEEKED"
+var _music_player: AudioStreamPlayer = null
+var _sfx_burst: AudioStreamPlayer = null
+var _sfx_toggle: AudioStreamPlayer = null
+
 
 func _init() -> void:
 	_amp_sentinel_hash = _hash(AMP_SENTINEL)
@@ -139,6 +145,7 @@ func _ready() -> void:
 	_build_banner()
 	_build_tint()
 	_build_hud()
+	_build_audio()
 	_load_amp()
 	print("[GeekedBrain] ready -- F10 = GEEKED AMP; pick a GEEKED character to get geeked")
 
@@ -176,6 +183,7 @@ func toggle_amp() -> void:
 		_amp_remove_all()
 		_show_banner("...sobering up...", COL_OFF)
 	_set_tint(_haze_wanted())
+	_play_sfx(_sfx_toggle)
 	_save_amp()
 
 
@@ -322,6 +330,7 @@ func _process(delta: float) -> void:
 			DAZED:     _update_brainfog(p, idx, delta)  # aliased chaos rolls
 
 	_update_hud()
+	_update_music()
 
 
 # --- BLAZED ------------------------------------------------------------------
@@ -343,6 +352,7 @@ func _update_blazed(p, idx: int, delta: float) -> void:
 		s.burst_on = true
 		_temp_add(BURST_PAYLOAD, idx)
 		_flash_green()
+		_play_sfx(_sfx_burst)
 		_show_banner(">>> MAX DOPAMINE <<<", COL_ON)
 
 
@@ -679,6 +689,73 @@ func _update_hud() -> void:
 	_meter_fill.color = col
 	_meter_label.text = text
 	_meter_label.rect_position = Vector2(x, y - 26)
+
+
+# --- audio (music/SFX pass) --------------------------------------------------
+
+func _build_audio() -> void:
+	_music_player = AudioStreamPlayer.new()
+	_music_player.volume_db = -14.0
+	var loop = _load_wav(_audio("geeked_loop.wav"))
+	if loop != null:
+		loop.loop_mode = AudioStreamSample.LOOP_FORWARD
+		loop.loop_begin = 0
+		loop.loop_end = int(loop.data.size() / 2)  # 16-bit mono -> 2 bytes/frame
+		_music_player.stream = loop
+	add_child(_music_player)
+	_sfx_burst = _mk_sfx("sfx_burst.wav", -6.0)
+	_sfx_toggle = _mk_sfx("sfx_toggle.wav", -8.0)
+
+
+func _mk_sfx(fname: String, db: float) -> AudioStreamPlayer:
+	var p = AudioStreamPlayer.new()
+	p.volume_db = db
+	var s = _load_wav(_audio(fname))
+	if s != null:
+		p.stream = s
+	add_child(p)
+	return p
+
+
+# Load a canonical 22050 Hz / 16-bit / mono WAV by slicing the 44-byte header and
+# wrapping the raw PCM in an AudioStreamSample — works with NO Godot import step.
+func _load_wav(path: String):
+	var f = File.new()
+	if not f.file_exists(path):
+		return null
+	if f.open(path, File.READ) != OK:
+		return null
+	var bytes = f.get_buffer(f.get_len())
+	f.close()
+	if bytes.size() <= 44:
+		return null
+	var pcm = bytes.subarray(44, bytes.size() - 1)
+	var s = AudioStreamSample.new()
+	s.format = AudioStreamSample.FORMAT_16_BITS
+	s.mix_rate = 22050
+	s.stereo = false
+	s.data = pcm
+	return s
+
+
+func _audio(fname: String) -> String:
+	return MOD_DIR + "/assets/audio/" + fname
+
+
+# Loop the geeked track while a GEEKED char is active or the amp is on; stop otherwise.
+func _update_music() -> void:
+	if _music_player == null or _music_player.stream == null:
+		return
+	var want = _haze_wanted()
+	if want and not _music_player.playing:
+		_music_player.play()
+	elif not want and _music_player.playing:
+		_music_player.stop()
+
+
+func _play_sfx(p: AudioStreamPlayer) -> void:
+	if p != null and p.stream != null:
+		p.play()
 
 
 # --- helpers -----------------------------------------------------------------
