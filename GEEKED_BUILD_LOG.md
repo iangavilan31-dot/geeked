@@ -92,6 +92,12 @@ logged + skipped, never fatal.
   `_tex()` once real weapon art lands.
 - **Publish** — `deploy.ps1` builds `dist/Gavilan-GEEKED.zip`; release = publish as a
   Workshop item via GodotWorkshopUtility.
+- **Open item** ("*when it's done it can close, rotate, open back up by itself*") —
+  interpreted (per handoff) as an **auto-restart-to-hot-test loop**: relaunch Brotato to
+  smoke-test the mod after a build. **Deferred** (low priority): it requires a Steam
+  relaunch of Brotato, which lives in Ian's environment/loop, not something the AI can
+  drive reliably. A future `hot_test.ps1` could `steam://rungameid/1942280` after deploy.
+  Fallback reading (weapon idle rotate/bob) not taken — the codebase doesn't point to it.
 
 ---
 

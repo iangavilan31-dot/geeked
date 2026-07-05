@@ -3,3 +3,4 @@ __pycache__/
 *.tmp
 _check*.gd
 .godot/
+dist/
