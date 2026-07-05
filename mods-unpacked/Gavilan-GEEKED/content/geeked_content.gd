@@ -181,6 +181,16 @@ func _dup_weapon(base_path: String, new_id: String, weapon_id: String, disp_name
 		if tweak.has("healing"):
 			s.is_healing = bool(tweak["healing"])
 
+	# Swap in the GEEKED weapon's own art for the shop / inventory / character-select
+	# icon if it exists. Runtime load (no .import). If the PNG is missing or unreadable
+	# we leave the base weapon's icon untouched, so a weapon is NEVER iconless.
+	var wpng = mod_dir_path.plus_file("assets/weapons/" + new_id + ".png")
+	var wimg = Image.new()
+	if wimg.load(wpng) == OK:
+		var wt = ImageTexture.new()
+		wt.create_from_image(wimg, 0)  # flags=0 -> crisp pixel art
+		w.icon = wt
+
 	if w.has_method("_generate_hashes"):
 		w._generate_hashes()
 	return w

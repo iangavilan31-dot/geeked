@@ -81,6 +81,72 @@ def loop_track():
     return out
 
 
+def lofi_track():
+    """COUCH LOCK — slow, warm lofi loop (~60bpm). Softer + lower than the main loop
+    so the crossfade when you go still feels like the room melting into chill."""
+    bpm = 60.0
+    beat = 60.0 / bpm
+    total_beats = 8
+    dur = beat * total_beats
+    n = int(dur * SR)
+    # lazy ii-V-ish wander, all low + mellow
+    arp = ["C2", "E2", "G2", "C3", "G2", "E2", "A1", "G2"]
+    out = []
+    for i in range(n):
+        t = i / SR
+        # warm sub with slow vibrato
+        wob = 0.5 + 0.5 * math.sin(2 * math.pi * 0.25 * t)
+        bass = 0.42 * sine(NOTE["C2"], t) * (0.7 + 0.3 * wob)
+        # soft sine "keys" instead of square -> rounder, chill
+        bi = int(t / beat) % total_beats
+        nf = NOTE[arp[bi]]
+        lt = (t % beat) / beat
+        swell = math.sin(math.pi * min(1.0, lt * 1.1))  # gentle attack/decay
+        keys = 0.12 * (0.6 * sine(nf, t) + 0.4 * sine(nf * 2.0, t)) * swell
+        # vinyl-ish soft noise floor
+        crackle = 0.015 * (random.random() * 2 - 1)
+        out.append(0.85 * (bass + keys + crackle))
+    return out
+
+
+def sfx_drop():
+    """COMBO PEAK bass drop — a sub that swoops DOWN + a filtered noise whoosh, ~0.55s."""
+    n = int(0.55 * SR); out = []
+    for i in range(n):
+        t = i / SR
+        p = i / n
+        f = 320 * (1.0 - 0.75 * p) ** 2 + 40   # swoop down toward sub
+        sub = 0.7 * sine(f, t)
+        whoosh = 0.25 * (random.random() * 2 - 1) * (1.0 - p)
+        out.append((sub + whoosh) * env(i, n, 0.004, 0.22))
+    return out
+
+
+def sfx_chomp():
+    """MUNCHIES catch — two crunchy noise bites, ~0.18s (ASMR-ish)."""
+    n = int(0.18 * SR); out = []
+    for i in range(n):
+        t = i / SR
+        p = i / n
+        bite = 1.0 if (p < 0.28 or (0.5 < p < 0.78)) else 0.35
+        crunch = (random.random() * 2 - 1) * bite
+        body = 0.3 * sine(90 + 60 * math.sin(40 * t), t)
+        out.append((0.6 * crunch + body) * env(i, n, 0.002, 0.05))
+    return out
+
+
+def sfx_fart():
+    """GIGGLE FIT — a dumb little descending raspberry buzz, ~0.3s."""
+    n = int(0.3 * SR); out = []
+    for i in range(n):
+        t = i / SR
+        p = i / n
+        f = 150 * (1.0 - 0.5 * p)
+        buzz = square(f, t, 0.5) * (0.6 + 0.4 * math.sin(2 * math.pi * 18 * t))
+        out.append(0.35 * buzz * env(i, n, 0.01, 0.12))
+    return out
+
+
 def sfx_burst():
     """MAX DOPAMINE — rising square sweep + noise puff, ~0.5s."""
     n = int(0.5 * SR); out = []
@@ -126,10 +192,14 @@ def main():
     random.seed(420)
     print("audio:")
     write_wav("geeked_loop.wav", loop_track())
+    write_wav("geeked_lofi.wav", lofi_track())
     write_wav("sfx_burst.wav", sfx_burst())
     write_wav("sfx_toggle.wav", sfx_toggle())
     write_wav("sfx_level.wav", sfx_level())
     write_wav("sfx_hit.wav", sfx_hit())
+    write_wav("sfx_drop.wav", sfx_drop())
+    write_wav("sfx_chomp.wav", sfx_chomp())
+    write_wav("sfx_fart.wav", sfx_fart())
     print("done.")
 
 

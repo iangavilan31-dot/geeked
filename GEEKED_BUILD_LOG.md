@@ -21,8 +21,51 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
 | 4 | Full roster + GEEKED weapon tier + 13 items | ✅ DONE |
 | 5 | Enemy horde + green theming, clean name tags | ✅ horde/theming DONE; sprite reskins = art-swap |
 | 6 | Boss(es) — 1–2 fully, stub rest | ✅ DONE — 3 registered GEEKED bosses (THE COMEDOWN / PARANOIA / THE PLUG) spawn via the game's boss system; forced on GEEKED boss waves |
-| 7 | Theme/art/**music** pass (`GEEKED_ART_SPEC.md` + placeholders) | ✅ DONE (icons + backdrops + 5 WAVs, all swap-in) |
+| 7 | Theme/art/**music** pass (`GEEKED_ART_SPEC.md` + placeholders) | ✅ DONE — placeholders REPLACED with real art (see Phase 9) |
 | 8 | Polish: global green haze, killable balance, checklist | ✅ DONE |
+| 9 | **Real art pass** — all 45 assets generated (gpt-image-1) + weapon icons + boss portraits wired | ✅ DONE (2026-07-05) |
+| 10 | **Enjoyment layer** — sensory feast + per-character signatures (see below) | ✅ BUILT (2026-07-05, parse-reviewed, not playtested) |
+
+---
+
+## Phase 10 — the enjoyment layer (2026-07-05)
+
+All added inside `brains/geeked_brain.gd` (one resilient file → contained blast radius)
+on **proven primitives only** (kill counting, `TempStats`, tint/banner/HUD, runtime WAV
+loader, `CPUParticles2D`). Tuned for a lights-off + headphones session.
+
+**Auto (any GEEKED run):**
+- **Bass-reactive haze** — the green tint breathes on an 84-BPM beat clock and spikes on kills.
+- **Combo → bullet-time peak** — kill chains pop fireworks + a banner every 25; a *rare*
+  (6s-cooldown) peak adds `Engine.time_scale` slow-mo + a bass drop. Slow-mo restores on a
+  wall-clock timer so it can never stick.
+- **Dopamine fireworks** — screen-space `CPUParticles2D` burst on rare peaks, MAX DOPAMINE, CHOW-on.
+- **Giggle fits** — random stoner one-liners + an occasional dumb fart SFX.
+- **Munchies rain** — food sprites (reused item art) fall; catching one heals + refills
+  hunger + chomp SFX + gold pop. Direct-HP heal mirrors `_starve_tick` (guarded, capped).
+
+**Toggles (bannered at run start):**
+- **F11 CHOW MODE** — cranks the horde cap ×1.7 on top of the base and applies a lifesteal /
+  attack-speed / knockback buff (re-applied each wave). Plow + heal.
+- **F7 TRIPPY** — fullscreen `canvas_item` shader: chromatic aberration + wave warp that
+  breathes with the beat. Eases in/out; fails safe (no warp) if the shader can't compile.
+
+**Audio:** `geeked_lofi.wav` + `sfx_drop/chomp/fart` added via `tools/gen_audio.py`
+(procedural, free). **LOFI COUCH-LOCK:** going still on COUCH LOCK crossfades the room into
+the lofi track; moving ramps the main beat back.
+
+**Per-character signatures (self-buff + a bespoke visual/audio tell, all brain-side):**
+ZOOMER world-space afterimage trail · HAZE drifting green smoke cloud + elemental pulse ·
+THE PLUG periodic RE-UP (harvest/luck/vacuum) · PARANOIA panic spikes (dodge/speed) ·
+KUSH calm-blue breath + gentle heal · COTTONMOUTH crit stacks while standing still ·
+THE MUNCHER periodic ground-slam (huge knockback + burst ring) · SNACKWAVE engineering
+surge · LIGHTWEIGHT "greened out" glass-cannon pulse.
+
+**Deploy:** `deploy.ps1` builds the zip and co-loads it into the subscribed workshop item
+(`.../1942280/3757660299/Gavilan-GEEKED.zip`). Done 2026-07-05 — live on next Steam launch.
+Fixed a `-ExpandProperty FullName` → `.FullName` bug in `deploy.ps1` that returned null.
+
+**Next ideas:** see `GEEKED_ENJOYMENT_IDEAS.md` (15 science-backed, build-ready).
 
 ---
 
@@ -81,13 +124,43 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
   is_boss branch, guarded on the bosses actually being registered). The brain also tints
   them green + floats the themed name.
 
-**Art:** 11 offline PIL placeholders (chunky pixel + green haze), 128² RGBA. Swap pipeline
-+ prompts in `GEEKED_ART_SPEC.md`.
+**Art:** the offline PIL placeholders are **replaced with real generated art** — see
+Phase 9 below.
 
-**Every phase leaves the mod loadable:** all 5 GDScript files pass headless
-`--check-only` (3 plain via `check.ps1`, 2 extensions via `checkext_local.ps1`). All
-content registration and mechanics are individually guarded — one bad entity/frame is
-logged + skipped, never fatal.
+**Every phase leaves the mod loadable:** all content registration and mechanics are
+individually guarded — one bad entity/frame is logged + skipped, never fatal.
+
+---
+
+## Phase 9 — REAL ART PASS (2026-07-05)
+
+The placeholders were the last big gap ("the art isn't done"). All **45 assets** are now
+genuine Brotato-style chunky pixel art on transparent backgrounds, generated with
+**OpenAI `gpt-image-1`** (the exact "external image-gen" path `GEEKED_ART_SPEC.md` was
+written for) and written to the same spec filenames — a true drop-in swap.
+
+- **Generator:** `tools/gen_art.py` (prompts per §1-6 of the art spec; transparent bg,
+  trim + fit to spec sizes; concurrency + retry/backoff for the API rate limit; re-run any
+  named asset). Cost ≈ a few cents/image, ~$1 total.
+- **Counts:** 15 character icons · 13 item icons · 9 weapon icons · 3 bosses · 3 enemies ·
+  2 arena backgrounds. Each content-audited (opaque-pixel fraction) — the two that came
+  back near-empty (`dank_nug`, `fat_stack`) and the near-black `arena_haze` were
+  regenerated with stronger prompts.
+- **New wiring (this session):**
+  - `geeked_content.gd::_dup_weapon` now sets `w.icon` from `assets/weapons/<id>.png`
+    (guarded: falls back to the base weapon's icon if the PNG is missing → never blank).
+    This is the shop / inventory / character-select weapon art.
+  - `geeked_brain.gd` floats each boss's **real portrait** over it on boss waves
+    (`_boss_portrait` + `_current_boss_index`, synced to the forced boss; cached; additive
+    child `Sprite`, fully guarded → if art can't load it's just the tint + name as before).
+  - `mod_main.gd` passes `mod_dir_path` into the brain so it can load boss art at runtime.
+  - All swaps are **runtime `Image.load`** (like `_tex()`), so **no `.import`** step.
+
+**Verification boundary (this session):** no Godot binary was present on this box, so the
+headless `--check-only` was **not** re-run. The 3 edits reuse this repo's proven idioms
+verbatim (`"prop" in obj`, `img.load(p) == OK`, `create_from_image(img, 0)`), and mod boot
+is parse-error-tolerant (a bad runtime-loaded script is logged + skipped, never a crash).
+Ian's next Steam launch + `%APPDATA%\Brotato\gavilan_geeked_debug.log` is the confirm step.
 
 ---
 
@@ -101,15 +174,23 @@ logged + skipped, never fatal.
   themed). They currently reuse the invoker/predator *behavior*; bespoke NEW attack patterns
   (The Comedown drain, Paranoia clones, The Plug minions) are the follow-up polish — the
   data + spawn + theme pipeline is done, only the attack scripts would be swapped in.
-- **Enemy sprite reskins** — horde is green-tinted (modulate). Real per-enemy sprite sheets
-  are an art-swap (spec'd).
+- **Art (icons/portraits): DONE** — all 45 assets are real (Phase 9). What remains is only
+  the *in-arena body* layers below, which need scene/AnimatedSprite swaps (riskier, and
+  can't be validated without a playtest, so deliberately not shipped blind):
+- **Enemy sprite reskins** — horde is green-tinted (modulate); real enemy art now EXISTS
+  (`assets/enemies/enemy_geeked_*.png`) but swapping the live enemy AnimatedSprite frames
+  is the remaining hook.
+- **Boss body reskins** — boss art now shows as a floating **portrait** over the boss
+  (Phase 9); the boss *body* still uses the tinted invoker/predator sprite. Full body swap =
+  AnimatedSprite frame replacement (follow-up).
+- **In-hand weapon world sprite** — the shop/inventory **icon** is now the real GEEKED art
+  (Phase 9); the in-hand world sprite still uses the tuned base weapon scene. A scene-level
+  sprite swap is the remaining step.
 - **Full custom character body skins** — chars use the shared potato rig (already
   idle/walk/hurt/death) + haze. Per-character animated body sheets need a player-sprite
   extension (spec'd, §2 of art spec).
 - **Character/description translations** — names render as plain strings ("BLAZED" etc.);
   add a translations CSV for polished flavor text.
-- **Weapon sprite swap wiring** — `_dup_weapon` keeps the base sprite; wire `w.sprite` from
-  `_tex()` once real weapon art lands.
 - **Publish** — `deploy.ps1` builds `dist/Gavilan-GEEKED.zip`; release = publish as a
   Workshop item via GodotWorkshopUtility.
 - **Open item** ("*when it's done it can close, rotate, open back up by itself*") —

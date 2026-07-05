@@ -73,6 +73,91 @@ const AMP_PAYLOAD := {
 	"number_of_enemies": 500,
 }
 
+# =============================================================================
+# ENJOYMENT LAYER  ·  sensory feast + per-character signatures (2026-07-05)
+# -----------------------------------------------------------------------------
+# All of the below runs on PROVEN primitives already in this file — kill counting
+# (on_enemy_gone), the game-native TempStats path, the tint/banner/HUD overlays,
+# and the runtime WAV loader — so it stays inside the "never crash" invariant even
+# with no playtest available on this box. Two opt-in toggles (CHOW / TRIPPY) plus
+# a batch of always-on ambient juice tuned for a lights-off + headphones session.
+# =============================================================================
+
+const CHOW_KEY := KEY_F11          # CHOW MODE — max horde + chainsaw lifesteal
+const TRIPPY_KEY := KEY_F7         # TRIPPY — fullscreen chromatic-aberration warp
+
+# CHOW MODE — plow a screen-filling crowd and heal doing it.
+const CHOW_CAP_MULT := 1.7                        # on top of the base horde mult
+const CHOW_PAYLOAD := {"stat_lifesteal": 8, "stat_attack_speed": 90,
+	"stat_melee_damage": 60, "knockback": 900, "stat_speed": 20}
+
+# BASS-REACTIVE HAZE — the green haze breathes on a beat clock + spikes on kills.
+const BEAT_BPM := 84.0                            # matches geeked_loop.wav
+const HAZE_BASE_A := 0.05
+const HAZE_PULSE_A := 0.06
+const HAZE_KICK_A := 0.22                         # extra alpha from a kill "kick"
+const HAZE_KICK_DECAY := 3.2
+
+# COMBO -> SLOW-MO PEAK — a kill chain that pays off in time-dilation euphoria.
+const COMBO_WINDOW := 2.4                         # a kill within this keeps the chain
+const COMBO_PEAK_STEP := 25                       # a peak fires every N combo
+const SLOWMO_SCALE := 0.35
+const SLOWMO_MS := 260                            # WALL-CLOCK so time_scale always restores
+const SLOWMO_COOLDOWN_MS := 6000                  # keep bullet-time RARE (not a stutter)
+
+# GIGGLE FITS — random novelty popups (giggles/novelty are amplified while high).
+const GIGGLE_MIN := 14.0
+const GIGGLE_MAX := 30.0
+const GIGGLE_LINES := ["whoa...", "duuude", "no way bro", "it's got, like, layers",
+	"i can hear the colors", "wait what were we doing", "so cinematic rn", "*giggles*",
+	"the potato gets it", "one with the horde", "big if true", "certified geeked",
+	"who left the lights", "this song goes hard", "i'll fight in a sec"]
+
+# MUNCHIES RAIN — food falls; catching it heals + refills hunger + pops dopamine.
+const RAIN_MIN := 9.0
+const RAIN_MAX := 17.0
+const RAIN_HEAL := 6
+const RAIN_FALL := 150.0                          # px/sec
+const RAIN_CATCH := 74.0                          # px pickup radius
+const RAIN_FOODS := ["items/pizza_slice.png", "items/the_munchies.png", "items/dank_nug.png"]
+
+# Per-character SIGNATURE mechanics (self-buff + a bespoke visual/audio tell).
+const HAZE_CHAR := "character_geeked_haze"
+const PLUG_CHAR := "character_geeked_the_plug"
+const PARANOIA_CHAR := "character_geeked_paranoia"
+const KUSH_CHAR := "character_geeked_kush"
+const COTTON_CHAR := "character_geeked_cottonmouth"
+const MUNCHER_CHAR := "character_geeked_muncher"
+const SNACK_CHAR := "character_geeked_snackwave"
+const LIGHT_CHAR := "character_geeked_lightweight"
+
+# periodic self-pulse chars: idle `every` seconds, then apply the payload for `dur`.
+const PLUG_EVERY := 9.0
+const PLUG_DUR := 3.5
+const PLUG_PULSE := {"stat_harvesting": 90, "stat_luck": 140, "pickup_range": 220}
+const PARANOIA_EVERY := 6.5
+const PARANOIA_DUR := 2.2
+const PARANOIA_PULSE := {"stat_dodge": 30, "stat_speed": 90, "stat_attack_speed": 70}
+const HAZE_EVERY := 4.0
+const HAZE_DUR := 2.4
+const HAZE_PULSE := {"stat_elemental_damage": 140, "stat_range": 50}
+const MUNCHER_EVERY := 5.5
+const MUNCHER_DUR := 0.6
+const MUNCHER_PULSE := {"knockback": 5000, "stat_melee_damage": 70}
+const SNACK_EVERY := 7.0
+const SNACK_DUR := 3.0
+const SNACK_PULSE := {"stat_engineering": 130, "stat_range": 60}
+const LIGHT_EVERY := 8.0
+const LIGHT_DUR := 2.4
+const LIGHT_PULSE := {"stat_percent_damage": 220, "stat_attack_speed": 140, "stat_crit_damage": 80}
+# stack-while-still chars
+const COTTON_STEP := {"stat_crit_chance": 6, "stat_crit_damage": 26, "stat_ranged_damage": 22}
+const COTTON_MAX_STACK := 6
+const COTTON_STACK_EVERY := 0.7
+# gentle-heal char
+const KUSH_EVERY := 2.8
+const KUSH_HEAL := 3
+
 # --- BLAZED: HIGH meter + MAX DOPAMINE burst --------------------------------
 const HIGH_MAX := 100.0
 const HIGH_KILL_GAIN := 4.5
@@ -111,6 +196,8 @@ const BOSS_NAMES := ["THE COMEDOWN", "PARANOIA", "THE PLUG"]
 const GEEKED_BOSS_IDS := ["boss_geeked_the_comedown", "boss_geeked_paranoia", "boss_geeked_the_plug"]
 var _boss_name_i := 0
 var _bosses_ok := false
+var mod_dir_path := ""              # set by mod_main -> lets us load boss portrait art
+var _boss_art_cache := {}          # boss_id -> ImageTexture (loaded once)
 
 const COL_ON := Color("a7f070")
 const COL_OFF := Color("cbdbfc")
@@ -136,8 +223,32 @@ var _boss_scan_t := 0.0
 # audio (placeholder WAVs; runtime-loaded, header-sliced — no Godot import needed)
 const MOD_DIR := "res://mods-unpacked/Gavilan-GEEKED"
 var _music_player: AudioStreamPlayer = null
+var _music_lofi: AudioStreamPlayer = null
 var _sfx_burst: AudioStreamPlayer = null
 var _sfx_toggle: AudioStreamPlayer = null
+var _sfx_drop: AudioStreamPlayer = null
+var _sfx_chomp: AudioStreamPlayer = null
+var _sfx_fart: AudioStreamPlayer = null
+var _sfx_level: AudioStreamPlayer = null
+var _sfx_hit: AudioStreamPlayer = null
+
+# --- enjoyment-layer runtime state ------------------------------------------
+var chow_on := false                # CHOW MODE toggle (F11)
+var trippy_on := false              # TRIPPY shader toggle (F7)
+var _beat_t := 0.0                  # free-running beat clock for the bass haze
+var _slowmo_on := false
+var _slowmo_end_ms := 0             # wall-clock (OS.get_ticks_msec) end of a peak
+var _last_peak_ms := -100000       # last time bullet-time actually fired
+var _giggle_t := 20.0
+var _rain_t := 10.0
+var _hinted := false                # showed the keybind hint this session yet?
+var _food := []                     # live falling MUNCHIES-RAIN sprites
+var _food_tex := {}                 # path -> ImageTexture cache
+var _dot_tex = null                 # soft radial dot for particle systems
+var _trippy_layer: CanvasLayer = null
+var _trippy_rect: ColorRect = null
+var _trippy_amt := 0.0              # eased 0..1 shader strength
+var _fw: CPUParticles2D = null      # dopamine fireworks (screen-space one-shot)
 
 
 func _init() -> void:
@@ -154,7 +265,11 @@ func _ready() -> void:
 	_load_amp()
 	# content registers bosses before the brain is added, so this is settled now.
 	_bosses_ok = _my_boss_registered(GEEKED_BOSS_IDS[0])
-	print("[GeekedBrain] ready -- F10 = GEEKED AMP; pick a GEEKED character to get geeked (bosses_ok=%s)" % str(_bosses_ok))
+	# enjoyment-layer visuals built LAST so the critical init above can never be
+	# blocked by them (they're pure juice; the mechanics don't depend on them).
+	_build_trippy()
+	_build_fireworks()
+	print("[GeekedBrain] ready -- F10 AMP / F11 CHOW / F7 TRIPPY; pick a GEEKED character to get geeked (bosses_ok=%s)" % str(_bosses_ok))
 
 
 # --- state -------------------------------------------------------------------
@@ -168,6 +283,10 @@ func _state(idx: int) -> Dictionary:
 			"fog_wave": -1, "fog_buff": null,
 			"cd_t": 0.0, "cd_applied": 0,
 			"zoom_on": false, "z_move_t": 0.0, "z_last_pos": Vector2.ZERO,
+			"combo": 0, "combo_t": 0.0, "combo_best": 0, "kick": 0.0,
+			"sig_on": false, "sig_left": 0.0, "sig_cd": 1.5, "sig_payload": null,
+			"cotton_stack": 0, "cotton_still_t": 0.0, "cotton_last": Vector2.ZERO,
+			"kush_t": 0.0,
 		}
 	return _st[idx]
 
@@ -175,8 +294,12 @@ func _state(idx: int) -> Dictionary:
 # --- input (F10 amp) ---------------------------------------------------------
 
 func _input(event) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.scancode == AMP_KEY:
-		toggle_amp()
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.scancode:
+		AMP_KEY:    toggle_amp()
+		CHOW_KEY:   _toggle_chow()
+		TRIPPY_KEY: _toggle_trippy()
 
 
 func toggle_amp() -> void:
@@ -269,20 +392,42 @@ func on_player_ready(p) -> void:
 	s.cd_applied = 0            # temp stats clear between waves -> re-derive fresh
 	s.zoom_on = false
 	s.z_move_t = 0.0
+	# enjoyment-layer transient (temp stats clear between waves -> re-derive fresh)
+	s.combo = 0
+	s.combo_t = 0.0
+	s.kick = 0.0
+	s.sig_on = false
+	s.sig_left = 0.0
+	s.sig_cd = 1.5
+	s.sig_payload = null
+	s.cotton_stack = 0
+	s.cotton_still_t = 0.0
+	s.kush_t = 0.0
 	if "global_position" in p:
 		s.last_pos = p.global_position
 		s.z_last_pos = p.global_position
+		s.cotton_last = p.global_position
+	# a peak may have been mid-slow-mo when the wave ended -> guarantee normal time.
+	Engine.time_scale = 1.0
+	_slowmo_on = false
 	# re-apply the F10 amp if it's on (fresh effects dict each run).
 	if enabled:
 		_amp_apply_index(idx)
 		if p.has_method("update_player_stats"):
 			p.update_player_stats(false)
+	# CHOW MODE persists across waves; temp stats clear each wave, so re-apply.
+	if chow_on:
+		_temp_add(CHOW_PAYLOAD, idx)
 	# MUNCHIES: wire the heal signal so fighting = feeding. The player node is fresh
 	# each wave, so guard on THIS node's connection (not a persistent flag). The
 	# `healed` signal already carries player_index, so no bind is needed.
 	var cid = _char_id(idx)
 	if cid == MUNCHIES and p.has_signal("healed") and not p.is_connected("healed", self, "_on_player_healed"):
 		var _err = p.connect("healed", self, "_on_player_healed")
+	# one-time keybind hint the first time a GEEKED session actually starts.
+	if not _hinted and _haze_wanted():
+		_hinted = true
+		_show_banner("GEEKED  //  F10 AMP   F11 CHOW   F7 TRIPPY", COL_ON)
 	_set_tint(_haze_wanted())
 
 
@@ -294,6 +439,16 @@ func on_enemy_gone(n: int = 1) -> void:
 		if _char_id(i) == BLAZED:
 			var s = _state(i)
 			s.high = min(HIGH_MAX, s.high + HIGH_KILL_GAIN * n)
+	# combo + bass "kick" are session-global (tracked on player 0).
+	var s0 = _state(0)
+	s0.kick = min(1.0, s0.kick + 0.30 * n)
+	var before = s0.combo
+	s0.combo += n
+	s0.combo_t = COMBO_WINDOW
+	s0.combo_best = max(s0.combo_best, s0.combo)
+	# crossed a multiple of COMBO_PEAK_STEP this frame -> SLOW-MO PEAK.
+	if int(s0.combo / COMBO_PEAK_STEP) > int(before / COMBO_PEAK_STEP):
+		_combo_peak(s0.combo)
 
 
 # --- per-frame ---------------------------------------------------------------
@@ -301,7 +456,13 @@ func on_enemy_gone(n: int = 1) -> void:
 func _process(delta: float) -> void:
 	_banner_fade(delta)
 
-	if enabled or _any_geeked_active():
+	# a SLOW-MO PEAK always ends on a wall-clock timer, so time_scale never sticks.
+	if _slowmo_on and OS.get_ticks_msec() >= _slowmo_end_ms:
+		Engine.time_scale = 1.0
+		_slowmo_on = false
+
+	if _haze_wanted():
+		_beat_t += delta
 		# perf governor for the horde
 		var fps = Engine.get_frames_per_second()
 		if fps <= 0.0:
@@ -328,15 +489,27 @@ func _process(delta: float) -> void:
 		var idx = p.player_index if ("player_index" in p) else 0
 		var cid = _char_id(idx)
 		match cid:
-			BLAZED:    _update_blazed(p, idx, delta)
-			MUNCHIES:  _update_munchies(p, idx, delta)
-			BRAINFOG:  _update_brainfog(p, idx, delta)
-			COUCHLOCK: _update_couchlock(p, idx, delta)
-			COMEDOWN:  _update_comedown(p, idx, delta)
-			ZOOMER:    _update_zoomer(p, idx, delta)
-			DAZED:     _update_brainfog(p, idx, delta)  # aliased chaos rolls
+			BLAZED:        _update_blazed(p, idx, delta)
+			MUNCHIES:      _update_munchies(p, idx, delta)
+			BRAINFOG:      _update_brainfog(p, idx, delta)
+			COUCHLOCK:     _update_couchlock(p, idx, delta)
+			COMEDOWN:      _update_comedown(p, idx, delta)
+			ZOOMER:        _update_zoomer(p, idx, delta)
+			DAZED:         _update_brainfog(p, idx, delta)  # aliased chaos rolls
+			HAZE_CHAR:     _update_haze_char(p, idx, delta)
+			PLUG_CHAR:     _update_the_plug(p, idx, delta)
+			PARANOIA_CHAR: _update_paranoia(p, idx, delta)
+			KUSH_CHAR:     _update_kush(p, idx, delta)
+			COTTON_CHAR:   _update_cottonmouth(p, idx, delta)
+			MUNCHER_CHAR:  _update_muncher(p, idx, delta)
+			SNACK_CHAR:    _update_snackwave(p, idx, delta)
+			LIGHT_CHAR:    _update_lightweight(p, idx, delta)
 
+	if _haze_wanted():
+		_update_enjoyment(delta)
 	_update_hud()
+	_update_beat_haze(delta)
+	_update_trippy(delta)
 	_update_music()
 	_drive_boss_spawn()
 
@@ -360,6 +533,7 @@ func _update_blazed(p, idx: int, delta: float) -> void:
 		s.burst_on = true
 		_temp_add(BURST_PAYLOAD, idx)
 		_flash_green()
+		_spawn_fireworks()
 		_play_sfx(_sfx_burst)
 		_show_banner(">>> MAX DOPAMINE <<<", COL_ON)
 
@@ -477,6 +651,10 @@ func _update_zoomer(p, idx: int, delta: float) -> void:
 		if s.zoom_on:
 			_temp_remove(ZOOM_PAYLOAD, idx)
 			s.zoom_on = false
+	# SIGNATURE: a green speed-trail afterimage that streaks behind you while moving.
+	var trail = _ensure_trail(p, "GeekedZoomTrail", Color(0.62, 1.0, 0.45, 0.85), 28, 0.42, 30.0)
+	if trail != null:
+		trail.emitting = moved
 
 
 # --- boss theming (best-effort) ---------------------------------------------
@@ -505,8 +683,11 @@ func _theme_bosses() -> void:
 
 
 func _tag_boss_name(e) -> void:
+	# Sync the name + portrait to the boss actually forced this wave (see
+	# _drive_boss_spawn), so what floats over the boss matches who it is.
+	var idx = _current_boss_index()
 	var lbl = Label.new()
-	lbl.text = BOSS_NAMES[_boss_name_i % BOSS_NAMES.size()]
+	lbl.text = BOSS_NAMES[idx]
 	_boss_name_i += 1
 	lbl.add_color_override("font_color", COL_ON)
 	lbl.rect_position = Vector2(-40, -90)
@@ -515,6 +696,46 @@ func _tag_boss_name(e) -> void:
 		lbl.add_font_override("font", f)
 		lbl.rect_scale = Vector2(0.35, 0.35)
 	e.add_child(lbl)
+	# Float the real GEEKED boss portrait above the name (additive, guarded: if the
+	# art can't load we simply show the tint + name as before — never breaks).
+	var tex = _boss_portrait(idx)
+	if tex != null:
+		var spr = Sprite.new()
+		spr.texture = tex
+		spr.position = Vector2(0, -150)
+		spr.scale = Vector2(0.5, 0.5)
+		spr.z_index = 50
+		spr.modulate = Color(1, 1, 1, 0.92)
+		e.add_child(spr)
+
+
+# Which GEEKED boss is forced this wave (matches _drive_boss_spawn's rotation).
+func _current_boss_index() -> int:
+	var w = 0
+	if RunData != null and "current_wave" in RunData:
+		w = int(RunData.current_wave)
+	return int(abs(w)) % GEEKED_BOSS_IDS.size()
+
+
+# Load (and cache) a GEEKED boss portrait texture from the mod's assets. Returns
+# null if the mod dir is unknown or the PNG can't be read.
+func _boss_portrait(idx):
+	if idx < 0 or idx >= GEEKED_BOSS_IDS.size():
+		return null
+	var bid = GEEKED_BOSS_IDS[idx]
+	if _boss_art_cache.has(bid):
+		return _boss_art_cache[bid]
+	if mod_dir_path == "":
+		return null
+	var p = mod_dir_path.plus_file("assets/enemies/" + bid + ".png")
+	var img = Image.new()
+	if img.load(p) == OK:
+		var t = ImageTexture.new()
+		t.create_from_image(img, 0)  # flags=0 -> crisp pixel art
+		_boss_art_cache[bid] = t
+		return t
+	_boss_art_cache[bid] = null
+	return null
 
 
 # Force a real GEEKED boss onto boss waves during a GEEKED run (rotating by wave).
@@ -587,8 +808,11 @@ func _refresh_live() -> void:
 # --- spawner reads this to size the swarm -----------------------------------
 
 func effective_cap_mult() -> float:
-	if enabled or _any_geeked_active():
-		return ENEMY_CAP_MULT * perf_scale
+	if enabled or chow_on or _any_geeked_active():
+		var m = ENEMY_CAP_MULT * perf_scale
+		if chow_on:
+			m *= CHOW_CAP_MULT      # CHOW MODE cranks the wall of bodies to the ceiling
+		return m
 	return 1.0
 
 
@@ -739,8 +963,23 @@ func _build_audio() -> void:
 		loop.loop_end = int(loop.data.size() / 2)  # 16-bit mono -> 2 bytes/frame
 		_music_player.stream = loop
 	add_child(_music_player)
+	# LOFI COUCH-LOCK: a second, quieter track we crossfade up when you go still.
+	_music_lofi = AudioStreamPlayer.new()
+	_music_lofi.volume_db = -60.0
+	var lofi = _load_wav(_audio("geeked_lofi.wav"))
+	if lofi != null:
+		lofi.loop_mode = AudioStreamSample.LOOP_FORWARD
+		lofi.loop_begin = 0
+		lofi.loop_end = int(lofi.data.size() / 2)
+		_music_lofi.stream = lofi
+	add_child(_music_lofi)
 	_sfx_burst = _mk_sfx("sfx_burst.wav", -6.0)
 	_sfx_toggle = _mk_sfx("sfx_toggle.wav", -8.0)
+	_sfx_drop = _mk_sfx("sfx_drop.wav", -3.0)
+	_sfx_chomp = _mk_sfx("sfx_chomp.wav", -6.0)
+	_sfx_fart = _mk_sfx("sfx_fart.wav", -9.0)
+	_sfx_level = _mk_sfx("sfx_level.wav", -7.0)
+	_sfx_hit = _mk_sfx("sfx_hit.wav", -12.0)
 
 
 func _mk_sfx(fname: String, db: float) -> AudioStreamPlayer:
@@ -787,6 +1026,34 @@ func _update_music() -> void:
 		_music_player.play()
 	elif not want and _music_player.playing:
 		_music_player.stop()
+	_update_lofi()
+
+
+# COUCH LOCK only: when you go still the room "melts" into the lofi track (it fades
+# up + the main loop ducks); moving ramps the main beat back. No-ops gracefully if
+# geeked_lofi.wav is absent, or for any non-COUCH-LOCK run.
+func _update_lofi() -> void:
+	if _music_lofi == null or _music_lofi.stream == null:
+		return
+	var couch := false
+	for i in _active_indices():
+		if _char_id(i) == COUCHLOCK:
+			couch = true
+			break
+	if not (couch and _haze_wanted()):
+		if _music_lofi.playing:
+			_music_lofi.stop()
+		if _music_player != null:
+			_music_player.volume_db = lerp(_music_player.volume_db, -14.0, 0.1)
+		return
+	if not _music_lofi.playing:
+		_music_lofi.play()
+	var still = bool(_state(0).turret_on)   # COUCH LOCK arms its turret exactly when still
+	var t_lofi = -6.0 if still else -60.0
+	var t_main = -34.0 if still else -14.0
+	_music_lofi.volume_db = lerp(_music_lofi.volume_db, t_lofi, 0.06)
+	if _music_player != null:
+		_music_player.volume_db = lerp(_music_player.volume_db, t_main, 0.06)
 
 
 func _play_sfx(p: AudioStreamPlayer) -> void:
@@ -797,7 +1064,7 @@ func _play_sfx(p: AudioStreamPlayer) -> void:
 # --- helpers -----------------------------------------------------------------
 
 func _haze_wanted() -> bool:
-	return enabled or _any_geeked_active()
+	return enabled or chow_on or _any_geeked_active()
 
 
 func _any_geeked_active() -> bool:
@@ -863,3 +1130,471 @@ func _load_amp() -> void:
 		f.close()
 		enabled = (line.strip_edges() == "1")
 	# don't apply here (no run yet); on_player_ready re-applies if enabled.
+
+
+# =============================================================================
+# ENJOYMENT LAYER  ·  implementation (all on proven primitives)
+# =============================================================================
+
+# --- toggles -----------------------------------------------------------------
+
+func _toggle_chow() -> void:
+	chow_on = not chow_on
+	perf_scale = 1.0
+	_fps_smooth = 60.0
+	for i in _active_indices():
+		if chow_on:
+			_temp_add(CHOW_PAYLOAD, i)
+		else:
+			_temp_remove(CHOW_PAYLOAD, i)
+	if chow_on:
+		_show_banner(">>> CHOW MODE -- EAT THE HORDE <<<", COL_ON)
+		_spawn_fireworks()
+		_play_sfx(_sfx_level)   # triumphant ascending arp on ignition
+	else:
+		_show_banner("...chow off...", COL_OFF)
+		_play_sfx(_sfx_toggle)
+	_set_tint(_haze_wanted())
+
+
+func _toggle_trippy() -> void:
+	trippy_on = not trippy_on
+	_show_banner(">>> TRIPPY <<<" if trippy_on else "...un-trippy...", COL_ON if trippy_on else COL_OFF)
+	_play_sfx(_sfx_toggle)
+
+
+# --- TRIPPY: fullscreen chromatic-aberration + wave shader -------------------
+
+func _build_trippy() -> void:
+	_trippy_layer = CanvasLayer.new()
+	_trippy_layer.layer = 122          # above the game + haze tint, below the banner
+	add_child(_trippy_layer)
+	_trippy_rect = ColorRect.new()
+	_trippy_rect.color = Color(1, 1, 1, 1)
+	_trippy_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trippy_rect.visible = false
+	var src = """
+shader_type canvas_item;
+uniform float amount = 0.0;
+uniform float t = 0.0;
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	uv.x += sin(uv.y * 16.0 + t * 2.0) * 0.006 * amount;
+	uv.y += cos(uv.x * 14.0 - t * 1.7) * 0.004 * amount;
+	float ca = 0.006 * amount;
+	vec4 c;
+	c.r = texture(SCREEN_TEXTURE, uv + vec2(ca, 0.0)).r;
+	c.g = texture(SCREEN_TEXTURE, uv).g;
+	c.b = texture(SCREEN_TEXTURE, uv - vec2(ca, 0.0)).b;
+	c.a = 1.0;
+	COLOR = c;
+}
+"""
+	var sh = Shader.new()
+	sh.code = src
+	var mat = ShaderMaterial.new()
+	mat.shader = sh
+	_trippy_rect.material = mat
+	_trippy_layer.add_child(_trippy_rect)
+
+
+func _update_trippy(delta: float) -> void:
+	if _trippy_rect == null:
+		return
+	var target = 1.0 if (trippy_on and _haze_wanted()) else 0.0
+	_trippy_amt = lerp(_trippy_amt, target, clamp(delta * 4.0, 0.0, 1.0))
+	if _trippy_amt < 0.01 and target == 0.0:
+		if _trippy_rect.visible:
+			_trippy_rect.visible = false
+		return
+	_trippy_rect.visible = true
+	_trippy_rect.rect_position = Vector2.ZERO
+	_trippy_rect.rect_size = _vp()
+	var mat = _trippy_rect.material
+	if mat != null:
+		# breathe the warp with the beat so it pulses on the music.
+		var beat = fmod(_beat_t * (BEAT_BPM / 60.0), 1.0)
+		var pulse = 0.72 + 0.28 * pow(1.0 - beat, 2.0)
+		mat.set_shader_param("amount", _trippy_amt * pulse)
+		mat.set_shader_param("t", _beat_t)
+
+
+# --- DOPAMINE FIREWORKS (screen-space one-shot burst) ------------------------
+
+func _build_fireworks() -> void:
+	_fw = CPUParticles2D.new()
+	_fw.emitting = false
+	_fw.one_shot = true
+	_fw.explosiveness = 1.0
+	_fw.amount = 40
+	_fw.lifetime = 0.9
+	_fw.direction = Vector2(0, -1)
+	_fw.spread = 180.0
+	_fw.gravity = Vector2(0, 520)
+	_fw.initial_velocity = 430.0
+	_fw.initial_velocity_random = 0.6
+	_fw.scale_amount = 3.0
+	_fw.scale_amount_random = 0.6
+	_fw.color = COL_ON
+	_fw.texture = _dot_texture()
+	if _banner_layer != null:
+		_banner_layer.add_child(_fw)
+	else:
+		add_child(_fw)
+
+
+func _spawn_fireworks() -> void:
+	if _fw == null:
+		return
+	var vp = _vp()
+	_fw.position = Vector2(vp.x * 0.5, vp.y * 0.4)
+	_fw.restart()
+	_fw.emitting = true
+
+
+# --- COMBO -> SLOW-MO PEAK ---------------------------------------------------
+
+func _combo_peak(combo: int) -> void:
+	# every milestone: a light banner + a subtle tick (cheap, never spammy).
+	_show_banner("COMBO x%d" % combo, Color("ffe066"))
+	_play_sfx(_sfx_hit)
+	# bullet-time + fireworks + bass drop are the RARE payoff — gated so a dense
+	# horde can't turn the slow-mo into a constant stutter.
+	var now = OS.get_ticks_msec()
+	if now - _last_peak_ms >= SLOWMO_COOLDOWN_MS:
+		_last_peak_ms = now
+		Engine.time_scale = SLOWMO_SCALE
+		_slowmo_end_ms = now + SLOWMO_MS
+		_slowmo_on = true
+		_flash_green()
+		_spawn_fireworks()
+		_play_sfx(_sfx_drop)
+
+
+# --- ambient drivers: combo decay / giggles / munchies rain ------------------
+
+func _update_enjoyment(delta: float) -> void:
+	var s0 = _state(0)
+	if s0.combo > 0:
+		s0.combo_t -= delta
+		if s0.combo_t <= 0.0:
+			s0.combo = 0
+	_giggle_t -= delta
+	if _giggle_t <= 0.0:
+		_giggle_t = rand_range(GIGGLE_MIN, GIGGLE_MAX)
+		_giggle_now()
+	_rain_t -= delta
+	if _rain_t <= 0.0:
+		_rain_t = rand_range(RAIN_MIN, RAIN_MAX)
+		_spawn_food()
+	_update_food(delta)
+
+
+func _giggle_now() -> void:
+	var line = GIGGLE_LINES[randi() % GIGGLE_LINES.size()]
+	_show_banner(line, Color("d7c6ff"))
+	if randf() < 0.4:
+		_play_sfx(_sfx_fart)
+
+
+# --- BASS-REACTIVE HAZE ------------------------------------------------------
+
+func _update_beat_haze(delta: float) -> void:
+	if _tint_rect == null or not _tint_rect.visible:
+		return
+	if _tint_rect.has_meta("flash"):
+		return                      # let a flash / calm-breath own the color briefly
+	var s0 = _state(0)
+	s0.kick = max(0.0, s0.kick - HAZE_KICK_DECAY * delta)
+	var beat = fmod(_beat_t * (BEAT_BPM / 60.0), 1.0)
+	var pulse = pow(1.0 - beat, 2.0)                 # a soft thump each beat
+	var a = HAZE_BASE_A + HAZE_PULSE_A * pulse + HAZE_KICK_A * s0.kick
+	_tint_rect.color = Color(0.45, 1.0, 0.35, clamp(a, 0.0, 0.5))
+
+
+# --- MUNCHIES RAIN -----------------------------------------------------------
+
+func _spawn_food() -> void:
+	var p = _first_player()
+	if p == null or not ("global_position" in p):
+		return
+	var world = p.get_parent()
+	if world == null:
+		return
+	var spr = Sprite.new()
+	var tex = _food_texture(RAIN_FOODS[randi() % RAIN_FOODS.size()])
+	if tex != null:
+		spr.texture = tex
+		var tw = max(1, tex.get_width())
+		var sc = 48.0 / float(tw)
+		spr.scale = Vector2(sc, sc)
+	spr.z_index = 40
+	world.add_child(spr)
+	var px = p.global_position.x + rand_range(-320.0, 320.0)
+	var py = p.global_position.y - rand_range(360.0, 540.0)
+	spr.global_position = Vector2(px, py)
+	spr.set_meta("vy", RAIN_FALL * rand_range(0.85, 1.35))
+	_food.push_back(spr)
+
+
+func _update_food(delta: float) -> void:
+	if _food.empty():
+		return
+	var p = _first_player()
+	if p == null:
+		for f in _food:
+			if is_instance_valid(f):
+				f.queue_free()
+		_food.clear()
+		return
+	var has_pos = ("global_position" in p)
+	var i = _food.size() - 1
+	while i >= 0:
+		var spr = _food[i]
+		if not is_instance_valid(spr):
+			_food.remove(i)
+			i -= 1
+			continue
+		var vy = float(spr.get_meta("vy")) if spr.has_meta("vy") else RAIN_FALL
+		var gp = spr.global_position
+		gp.y += vy * delta
+		spr.global_position = gp
+		spr.rotation += delta * 1.6
+		if has_pos:
+			if gp.distance_to(p.global_position) <= RAIN_CATCH:
+				_on_food_caught(p, spr)
+				_food.remove(i)
+				i -= 1
+				continue
+			if gp.y > p.global_position.y + 950.0:
+				spr.queue_free()
+				_food.remove(i)
+				i -= 1
+				continue
+		i -= 1
+
+
+func _on_food_caught(p, spr) -> void:
+	var pos = spr.global_position
+	var world = spr.get_parent()
+	spr.queue_free()
+	_feed(p, RAIN_HEAL)
+	_play_sfx(_sfx_chomp)
+	var idx = p.player_index if ("player_index" in p) else 0
+	var s = _state(idx)
+	s.hunger = min(HUNGER_MAX, s.hunger + HUNGER_FEED_FLAT)   # also feeds MUNCHIES
+	_world_burst(pos, world, Color("ffd166"), 14)
+
+
+# Heal HP the same guarded way _starve_tick drains it (floored/capped, killable).
+func _feed(p, amount: int) -> void:
+	if not ("current_stats" in p) or p.current_stats == null:
+		return
+	if p.get("dead"):
+		return
+	var hp = int(p.current_stats.health)
+	var maxh = int(p.max_stats.health) if ("max_stats" in p and p.max_stats != null) else hp + amount
+	var nh = min(maxh, hp + amount)
+	p.current_stats.health = nh
+	if p.has_signal("health_updated"):
+		p.emit_signal("health_updated", p, nh, maxh)
+
+
+# =============================================================================
+# PER-CHARACTER SIGNATURES  (self-buff + a bespoke visual/audio tell)
+# =============================================================================
+
+# Idle `every` seconds, then apply `payload` for `dur`, with a banner + optional
+# flash on ignition. One GEEKED character is ever active at a time, so the single
+# sig_* slot on player-0 state is safe.
+func _periodic_pulse(idx: int, delta: float, every: float, dur: float, payload: Dictionary, label: String, color: Color, flash: bool) -> void:
+	var s = _state(idx)
+	if s.sig_on:
+		s.sig_left -= delta
+		if s.sig_left <= 0.0:
+			if s.sig_payload != null:
+				_temp_remove(s.sig_payload, idx)
+			s.sig_on = false
+			s.sig_payload = null
+			s.sig_cd = every
+	else:
+		s.sig_cd -= delta
+		if s.sig_cd <= 0.0:
+			s.sig_payload = payload
+			_temp_add(payload, idx)
+			s.sig_on = true
+			s.sig_left = dur
+			if label != "":
+				_show_banner(label, color)
+			if flash:
+				_flash_green()
+
+
+func _update_the_plug(p, idx: int, delta: float) -> void:
+	_periodic_pulse(idx, delta, PLUG_EVERY, PLUG_DUR, PLUG_PULSE, "THE PLUG: RE-UP $$$", Color("ffe066"), false)
+
+
+func _update_paranoia(p, idx: int, delta: float) -> void:
+	_periodic_pulse(idx, delta, PARANOIA_EVERY, PARANOIA_DUR, PARANOIA_PULSE, "PARANOIA: THEY'RE WATCHING", Color("ff6b6b"), true)
+
+
+func _update_snackwave(p, idx: int, delta: float) -> void:
+	_periodic_pulse(idx, delta, SNACK_EVERY, SNACK_DUR, SNACK_PULSE, "SNACKWAVE: SURGE", COL_ON, false)
+
+
+func _update_lightweight(p, idx: int, delta: float) -> void:
+	_periodic_pulse(idx, delta, LIGHT_EVERY, LIGHT_DUR, LIGHT_PULSE, ">>> GREENED OUT <<<", Color("b5ffb0"), true)
+
+
+func _update_haze_char(p, idx: int, delta: float) -> void:
+	_periodic_pulse(idx, delta, HAZE_EVERY, HAZE_DUR, HAZE_PULSE, "HAZE: SMOKE 'EM", COL_ON, false)
+	# SIGNATURE: a slow green smoke cloud that constantly drifts off you.
+	var cloud = _ensure_trail(p, "GeekedHazeCloud", Color(0.5, 0.95, 0.4, 0.5), 22, 1.5, 44.0, 18.0, -55.0)
+	if cloud != null:
+		cloud.emitting = true
+
+
+func _update_muncher(p, idx: int, delta: float) -> void:
+	var was_on = _state(idx).sig_on
+	_periodic_pulse(idx, delta, MUNCHER_EVERY, MUNCHER_DUR, MUNCHER_PULSE, "THE MUNCHER: GROUND SLAM", Color("ffd166"), true)
+	var s = _state(idx)
+	if s.sig_on and not was_on and is_instance_valid(p) and ("global_position" in p):
+		_world_burst(p.global_position, p.get_parent(), Color("ffd166"), 26)
+
+
+func _update_kush(p, idx: int, delta: float) -> void:
+	var s = _state(idx)
+	s.kush_t += delta
+	if s.kush_t >= KUSH_EVERY:
+		s.kush_t = 0.0
+		_feed(p, KUSH_HEAL)
+		# a soft calm-blue breath instead of the green thump.
+		if _tint_rect != null:
+			_tint_rect.color = Color(0.4, 0.85, 1.0, 0.16)
+			_tint_rect.set_meta("flash", 0.3)
+			_set_tint(true)
+
+
+func _update_cottonmouth(p, idx: int, delta: float) -> void:
+	if not ("global_position" in p):
+		return
+	var s = _state(idx)
+	var moved = p.global_position.distance_to(s.cotton_last) > STILL_EPS
+	s.cotton_last = p.global_position
+	if moved:
+		# dry-eye focus breaks -> shed every stack.
+		while s.cotton_stack > 0:
+			_temp_remove(COTTON_STEP, idx)
+			s.cotton_stack -= 1
+		s.cotton_still_t = 0.0
+	else:
+		s.cotton_still_t += delta
+		if s.cotton_still_t >= COTTON_STACK_EVERY and s.cotton_stack < COTTON_MAX_STACK:
+			s.cotton_still_t = 0.0
+			s.cotton_stack += 1
+			_temp_add(COTTON_STEP, idx)
+			if s.cotton_stack == COTTON_MAX_STACK:
+				_show_banner("COTTONMOUTH: LOCKED IN", COL_ON)
+
+
+# =============================================================================
+# PARTICLE / TEXTURE HELPERS
+# =============================================================================
+
+# Ensure a persistent world-space CPUParticles2D trail child on the player.
+func _ensure_trail(p, node_name: String, color: Color, amount: int, lifetime: float, scale_amt: float, vel := 24.0, grav_y := 0.0) -> CPUParticles2D:
+	if not is_instance_valid(p):
+		return null
+	var t = p.get_node_or_null(node_name)
+	if t == null:
+		t = CPUParticles2D.new()
+		t.name = node_name
+		t.local_coords = false          # leaves a trail in world space as you move
+		t.amount = amount
+		t.lifetime = lifetime
+		t.explosiveness = 0.0
+		t.direction = Vector2(0, -1)
+		t.spread = 180.0
+		t.initial_velocity = vel
+		t.initial_velocity_random = 0.7
+		t.gravity = Vector2(0, grav_y)
+		t.scale_amount = scale_amt
+		t.scale_amount_random = 0.5
+		t.color = color
+		t.texture = _dot_texture()
+		t.z_index = 30
+		t.emitting = false
+		p.add_child(t)
+	return t
+
+
+# One-shot world-space burst at `pos` under `parent`, auto-freed after it finishes.
+func _world_burst(pos: Vector2, parent, color: Color, amount: int) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var b = CPUParticles2D.new()
+	b.emitting = false
+	b.one_shot = true
+	b.local_coords = false
+	b.amount = amount
+	b.lifetime = 0.7
+	b.explosiveness = 1.0
+	b.direction = Vector2(0, -1)
+	b.spread = 180.0
+	b.initial_velocity = 260.0
+	b.initial_velocity_random = 0.6
+	b.gravity = Vector2(0, 320)
+	b.scale_amount = 3.0
+	b.color = color
+	b.texture = _dot_texture()
+	b.z_index = 45
+	parent.add_child(b)
+	b.global_position = pos
+	b.restart()
+	b.emitting = true
+	var tm = get_tree().create_timer(1.1)
+	if tm != null:
+		var _e = tm.connect("timeout", b, "queue_free")
+
+
+# Cached soft radial dot so every particle system reads as a glowing mote.
+func _dot_texture():
+	if _dot_tex != null:
+		return _dot_tex
+	var sz = 16
+	var img = Image.new()
+	img.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.lock()
+	var c = Vector2(sz * 0.5, sz * 0.5)
+	for y in range(sz):
+		for x in range(sz):
+			var d = Vector2(x + 0.5, y + 0.5).distance_to(c) / (sz * 0.5)
+			var a = clamp(1.0 - d, 0.0, 1.0)
+			a = a * a
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.unlock()
+	var t = ImageTexture.new()
+	t.create_from_image(img, Texture.FLAG_FILTER)
+	_dot_tex = t
+	return _dot_tex
+
+
+func _first_player():
+	for p in _players:
+		if is_instance_valid(p):
+			return p
+	return null
+
+
+func _food_texture(rel: String):
+	if _food_tex.has(rel):
+		return _food_tex[rel]
+	var t = null
+	if mod_dir_path != "":
+		var path = mod_dir_path.plus_file("assets/" + rel)
+		var img = Image.new()
+		if img.load(path) == OK:
+			t = ImageTexture.new()
+			t.create_from_image(img, 0)
+	_food_tex[rel] = t
+	return t

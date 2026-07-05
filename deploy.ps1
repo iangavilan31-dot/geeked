@@ -60,8 +60,8 @@ if (-not (Test-Path $WorkshopContent)) {
 	Write-Host "Subscribe to any Brotato mod once (so a workshop folder exists), then re-run — or publish GEEKED as its own item." -ForegroundColor Yellow
 	return
 }
-$itemDir = Get-ChildItem $WorkshopContent -Directory |
-	Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+$itemDir = (Get-ChildItem $WorkshopContent -Directory |
+	Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 if (-not $itemDir) {
 	Write-Host "No workshop item folder under $WorkshopContent — subscribe to a Brotato mod first, or publish GEEKED." -ForegroundColor Yellow
 	return

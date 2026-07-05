@@ -93,6 +93,8 @@ func _add_brain_node() -> void:
 		return
 	var brain = brain_script.new()
 	brain.name = "GeekedBrain"
+	if "mod_dir_path" in brain:
+		brain.mod_dir_path = mod_dir_path  # so the brain can load boss portrait art
 	add_child(brain)
 	_dbg("GeekedBrain node added")
 

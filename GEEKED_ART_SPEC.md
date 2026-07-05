@@ -1,5 +1,10 @@
 # GEEKED — Art Spec (image-gen ready)
 
+> ✅ **STATUS (2026-07-05): FULFILLED.** All 45 assets have been generated for real with
+> OpenAI `gpt-image-1` via `tools/gen_art.py` and written to the spec paths below. The
+> PIL placeholders are gone. Re-run any asset with `python tools/gen_art.py <name>`.
+> This spec is kept as the prompt/size/wiring reference and swap procedure.
+
 Art is generated **externally** (ChatGPT / image-gen). This spec makes every asset
 **droppable and swappable**: generate to the exact filename + size below and it
 replaces the placeholder with **zero code changes**. Placeholders (offline PIL) already
