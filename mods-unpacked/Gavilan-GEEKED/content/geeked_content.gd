@@ -352,6 +352,10 @@ func _mk_effects(stat_pairs: Array) -> Array:
 		e.storage_method = 0
 		e.effect_sign = 3
 		e.custom_args = []
+		# Effect._init() defers _generate_hashes() (key is empty at .new() time);
+		# regenerate NOW so key_hash is set deterministically before any apply().
+		if e.has_method("_generate_hashes"):
+			e._generate_hashes()
 		out.push_back(e)
 	return out
 
