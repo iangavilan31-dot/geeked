@@ -89,9 +89,11 @@ playtest** before mass-producing the rest. One great character beats fifteen hal
    `GEEKED_BUILD_LOG.md`; tick the tracker below.
 
 ## Progress tracker
-- [ ] **Slice 0** — `gen_parts.py` pipeline + reusable rig scaffold (base rig scene + swap installer)
-- [ ] **Slice 1** — BLAZED character (GATE proof)
-- [ ] **Slice 2** — THE COMEDOWN boss (GATE proof)
+- [x] **Slice 0** — `gen_parts.py` per-part pipeline + code-driven rig installer (`rigs/geeked_rig.gd` + player.gd hook)
+- [x] **Slice 1** — BLAZED cutout rig BUILT (idle+run, gated, boot-safe); tuning/attack/hurt/death pending
+- [ ] ⛔ **EARLY SMOKE-GATE** — Ian launches BLAZED: rig renders (right size/pos, not invisible), idle bob + run swing work, base chars untouched. Report back → resume.
+- [ ] **Slice 1 polish** — tune offsets/scale from smoke test + attack(fire)/hurt/death clips + arm aim-follow + BLAZED motion personality
+- [ ] **Slice 2** — THE COMEDOWN boss (rigged body + 3 phases) — parts already generated; build after smoke-gate passes
 - [ ] ⛔ **GATE** — Ian Steam playtest of slices 1+2 → sign-off before scaling
 - [ ] Chars: MUNCHIES · BRAIN FOG · COUCH LOCK · THE PLUG · PARANOIA · ZOOMER · LIGHTWEIGHT · HAZE · KUSH · SNACKWAVE · COTTONMOUTH · THE MUNCHER · DAZED
 - [ ] Bosses: PARANOIA · THE PLUG

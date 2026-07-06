@@ -122,7 +122,7 @@ func _add_brain_node() -> void:
 # Test-load each runtime script; load() returns null on a parse error, so this
 # names the exact broken file at boot (no run needed).
 func _diagnose_loads() -> void:
-	for name in ["content/geeked_content.gd", "brains/geeked_brain.gd", \
+	for name in ["content/geeked_content.gd", "brains/geeked_brain.gd", "rigs/geeked_rig.gd", \
 			"extensions/entities/units/player/player.gd", "extensions/global/entity_spawner.gd"]:
 		var s = load(mod_dir_path.plus_file(name))
 		# load() returns a NON-null resource even for a script with a compile error,

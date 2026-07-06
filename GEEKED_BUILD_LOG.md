@@ -26,6 +26,52 @@ Deploy + Steam launch + real runs is **Ian's loop**. Nothing below is claimed as
 | 9 | **Real art pass** — all 45 assets generated (gpt-image-1) + weapon icons + boss portraits wired | ✅ DONE (2026-07-05) |
 | 10 | **Enjoyment layer** — sensory feast + per-character signatures (see below) | ✅ BUILT (2026-07-05, parse-reviewed, not playtested) |
 | 11 | **LOAD-CRASH FIX** — first real Steam launch hit a compile error; mod now parses | ✅ FIXED (2026-07-05) — see below |
+| 12 | **Animation overhaul (`/loop`)** — fully-rigged, uniquely-animated chars/bosses | 🔁 IN PROGRESS — Slice 1 (BLAZED cutout rig) built 2026-07-05; see below |
+
+---
+
+## Phase 12 — Animation & combat fleshing-out (`/loop`, started 2026-07-05)
+
+Goal + plan: `GEEKED_ANIMATION_GOAL.md`. Ian's call ("best quality a real game dev would do,
+cost/time no object") = **cutout / skeletal rig**, NOT AI frame-by-frame sheets (those
+flicker). Vertical slice first: **BLAZED + THE COMEDOWN**, then gate on a real playtest.
+
+### Slice 0 — part pipeline (DONE)
+- `tools/gen_parts.py`: gpt-image-1 per-PART generator (body / arms / leg) → `assets/rigs/<key>/`.
+- **Lessons (from actually looking at slice-1 output):** (a) injecting the full character
+  identity into a LIMB prompt makes the model redraw the whole character — limbs must use a
+  bare material string + "disembodied limb, no body/face" negatives; (b) "stubby limb pointing
+  right" trips the sexual-content safety filter → reworded to "bent forearm ending in a fist";
+  (c) transparency was fine all along (the Read image viewer composites alpha over a bg).
+  Result: clean isolated, color-matched parts (verified by eye).
+
+### Slice 1 — BLAZED cutout rig (BUILT, NOT playtested)
+- Art: `assets/rigs/blazed/{body,arm_front,arm_back,leg}.png` — 4 clean isolated parts.
+- `rigs/geeked_rig.gd`: code-driven `Node2D` rig (NO `.tscn/.tres` — robust to build without a
+  Godot editor). Runtime `Image.load`→Sprite parts, draw-ordered (back arm < legs < body <
+  front arm), uniform-scaled to ~62 px body height. Procedural motion: idle breathing bob;
+  run = bob + alternating leg swing + forward lean + facing flip; arm sway. Hides vanilla
+  `$Animation/Sprite` + `Legs` while active; restores on exit.
+- `extensions/…/player/player.gd`: installs the rig in `_ready`, **GATED** — only for a
+  `character_geeked_*` player whose `assets/rigs/<key>/body.png` exists; else no-op (vanilla
+  body 100% untouched). Any missing part/script → early return.
+- `mod_main.gd`: rig added to the boot-diagnostic load check.
+- **DONE:** custom rigged body replaces the potato; idle + run animation; gated; boot-safe.
+- **TUNING-PENDING (needs Ian's eyes first):** exact part offsets/scale; attack (fire) / hurt /
+  death clips; per-character motion personality; front-arm aim-follow. Deliberately deferred —
+  pointless to polish offsets I can't see. **No Godot on this box → NOT `--check-only`'d;**
+  relies on proven in-repo idioms + parse-tolerant boot + the diagnostic load check.
+
+### ⛔ EARLY SMOKE-TEST (Ian) — validate the foundation before scaling
+The rig-render approach is unproven in-engine; one quick launch de-risks everything downstream:
+1. `pwsh ./deploy.ps1`, launch Brotato via Steam, pick **BLAZED**, start a run.
+2. Debug log (`%APPDATA%\Brotato\gavilan_geeked_debug.log`): `load rigs/geeked_rig.gd -> OK`
+   (no `NULL/BROKEN`), and `GeekedRig` installs without error.
+3. Does BLAZED show a **custom multi-part potato body** (not the default potato, not invisible,
+   not a giant/tiny/scrambled mess)? Does it **bob idle** and **swing legs + lean when moving**?
+4. Pick a **non-GEEKED base** character → normal potato, rig dormant (base untouched). ✅
+5. Report: right size? right position? parts attached sensibly? → I tune constants, add
+   attack/hurt/death, then build THE COMEDOWN + scale to the roster.
 
 ---
 

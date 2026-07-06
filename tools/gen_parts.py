@@ -37,26 +37,34 @@ PART_STYLE = (" . Brotato video-game CHUNKY PIXEL ART, one thick dark outline (#
     "fully TRANSPARENT background, no text, no watermark, no ground shadow, no border, "
     "the single named piece ONLY centered in frame — nothing else, no other body parts.")
 
-# --- per-entity rigs: seed = shared identity/palette; parts = (name, subject) ---
-# `body` = torso+head, NO limbs (limbs attach as separate sprites at the joints).
-# `arm_front` = the weapon arm, drawn straight, pointing RIGHT (it rotates to aim).
-# `arm_back` = the trailing arm. `leg` = one leg (mirrored in-engine).
+# --- per-entity rigs -----------------------------------------------------------
+# LESSON (slice 1): injecting the full character identity into a LIMB prompt makes
+# gpt-image-1 draw the whole character again. So `body` uses the full identity `seed`
+# (torso+head reads great that way), but limbs use only `limb` = a bare material/color
+# string + HARD negatives, so the model emits a clean disembodied limb that still
+# color-matches the body.
+#   body      = torso+head, NO limbs (limbs attach as separate sprites at the joints)
+#   arm_front = weapon arm, drawn straight pointing RIGHT (rotates in-engine to aim)
+#   arm_back  = trailing arm.   leg = one leg (mirrored in-engine).
+LIMB_NEG = (", a DISEMBODIED limb ONLY on empty transparent space — absolutely NO body, "
+    "NO torso, NO face, NO eyes, NO head, NO other limbs, just the single limb shape")
+
 RIGS_DEF = {
  "blazed": {
    "seed": ("BLAZED, a burly blissed-out cartoon POTATO brawler: lumpy tan-brown (#C89658) "
             "potato skin, heavy-lidded red stoner eyes, a cocky grin, a single green cannabis "
             "leaf tucked behind the head, a faint warm amber (#FFE066) glow"),
+   "limb": "chunky tan-brown (#C89658) cartoon potato-skin, thick dark (#181E16) outline",
    "parts": [
-     ("body",      "the TORSO AND HEAD ONLY (no arms, no legs) of {seed}, front-facing, "
+     ("body",      "SEED:the TORSO AND HEAD ONLY (no arms, no legs) of {seed}, front-facing, "
                    "a rounded chunky potato torso with the face on it, flat bottom so legs "
                    "attach below and rounded shoulders so arms attach at the sides"),
-     ("arm_front", "a SINGLE chunky brawler ARM of {seed}, tan-brown, a big rounded fist at "
-                   "the end, drawn STRAIGHT and HORIZONTAL pointing RIGHT (the weapon arm), "
-                   "shoulder joint at the LEFT end"),
-     ("arm_back",  "a SINGLE chunky brawler ARM of {seed}, tan-brown, a rounded fist, relaxed "
-                   "and slightly bent hanging down, shoulder joint at the TOP end"),
-     ("leg",       "a SINGLE short stubby cartoon potato LEG of {seed}, tan-brown, with a small "
-                   "sneaker, hip joint at the TOP"),
+     ("arm_front", "LIMB:a cartoon character ARM piece, {limb}, a bent forearm ending in a "
+                   "closed round fist, held out to the side as a game sprite" + LIMB_NEG),
+     ("arm_back",  "LIMB:a single stubby {limb} ARM with a rounded fist, relaxed and slightly "
+                   "bent hanging downward" + LIMB_NEG),
+     ("leg",       "LIMB:a single short stubby {limb} LEG ending in a small sneaker, standing "
+                   "upright" + LIMB_NEG),
    ],
  },
  # --- bosses ---------------------------------------------------------------
@@ -64,16 +72,15 @@ RIGS_DEF = {
    "seed": ("THE COMEDOWN, a hulking withered grey (#787880) potato-TITAN boss, the crash "
             "after the high: drained washed-out color, heavy sagging cracked form, deep dark "
             "eye-bags, cold sickly green (#4EA054) rim-light, menacing and huge"),
+   "limb": "massive heavy grey (#787880) cracked potato-skin, thick dark (#181E16) outline",
    "parts": [
-     ("body",      "the TORSO AND HEAD ONLY (no arms, no legs) of {seed}, a massive cracked "
+     ("body",      "SEED:the TORSO AND HEAD ONLY (no arms, no legs) of {seed}, a massive cracked "
                    "sagging potato torso with a gaunt exhausted face, front-facing, flat "
                    "bottom for legs, broad shoulders for arms"),
-     ("arm_front", "a SINGLE massive heavy ARM of {seed}, grey cracked skin, a huge sagging "
-                   "fist, drawn STRAIGHT pointing RIGHT, shoulder joint at the LEFT end"),
-     ("arm_back",  "a SINGLE massive heavy ARM of {seed}, grey cracked skin, huge fist, "
-                   "hanging low, shoulder joint at the TOP end"),
-     ("leg",       "a SINGLE thick stumpy LEG of {seed}, grey cracked potato skin, heavy, "
-                   "hip joint at the TOP"),
+     ("arm_front", "LIMB:a massive cartoon character ARM piece, {limb}, a heavy forearm ending "
+                   "in a huge sagging closed fist, held out to the side as a game sprite" + LIMB_NEG),
+     ("arm_back",  "LIMB:a single massive {limb} ARM with a huge fist, hanging low" + LIMB_NEG),
+     ("leg",       "LIMB:a single thick stumpy {limb} LEG, heavy and squat" + LIMB_NEG),
    ],
  },
 }
@@ -110,8 +117,13 @@ def _save(img, path):
     img.save(path)
     _log("  wrote", os.path.relpath(path, ROOT))
 
-def job_part(entity, seed, part_name, subject):
-    prompt = subject.format(seed=seed) + PART_STYLE
+def job_part(entity, seed, limb, part_name, subject):
+    # Prefix routes the template: SEED: uses full character identity (body/head),
+    # LIMB: uses only the bare material string so the model draws a disembodied limb.
+    if subject.startswith("LIMB:"):
+        prompt = subject[len("LIMB:"):].format(limb=limb) + PART_STYLE
+    else:
+        prompt = subject[len("SEED:"):].format(seed=seed) + PART_STYLE
     img = _gen(prompt)
     if img:
         _save(_trim(img), os.path.join(RIGS, entity, part_name + ".png"))
@@ -120,15 +132,19 @@ def job_part(entity, seed, part_name, subject):
 def main():
     if not KEY:
         _log("no OPENAI_API_KEY"); sys.exit(1)
-    args = [a.lower() for a in sys.argv[1:]]
-    entities = args if args else list(RIGS_DEF.keys())
+    # accepts "entity" (all parts) or "entity:part1,part2" (only those parts)
+    specs = [a.lower() for a in sys.argv[1:]] or list(RIGS_DEF.keys())
     jobs = []
-    for ent in entities:
+    for spec in specs:
+        ent, _, plist = spec.partition(":")
+        want = set(plist.split(",")) if plist else None
         if ent not in RIGS_DEF:
             _log("unknown entity:", ent); continue
         d = RIGS_DEF[ent]
         for (pname, subj) in d["parts"]:
-            jobs.append((ent, d["seed"], pname, subj))
+            if want is not None and pname not in want:
+                continue
+            jobs.append((ent, d["seed"], d.get("limb", ""), pname, subj))
     if not jobs:
         _log("no jobs"); sys.exit(1)
     workers = int(os.environ.get("GEN_WORKERS", "4"))
@@ -136,7 +152,7 @@ def main():
     t0 = time.time()
     done = 0
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = {ex.submit(job_part, e, s, p, subj): (e, p) for (e, s, p, subj) in jobs}
+        futs = {ex.submit(job_part, e, s, lm, p, subj): (e, p) for (e, s, lm, p, subj) in jobs}
         for f in as_completed(futs):
             done += 1
             _log(f"[{done}/{len(jobs)}] {futs[f][0]}/{futs[f][1]} done")
