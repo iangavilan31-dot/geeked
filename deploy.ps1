@@ -60,10 +60,12 @@ if (-not (Test-Path $WorkshopContent)) {
 	Write-Host "Subscribe to any Brotato mod once (so a workshop folder exists), then re-run — or publish GEEKED as its own item." -ForegroundColor Yellow
 	return
 }
-# -Force: OneDrive flags the subscribed workshop folder hidden/system, so a plain
-# Get-ChildItem misses it and $itemDir comes back null. -Force enumerates it.
-$itemDir = (Get-ChildItem $WorkshopContent -Directory -Force |
-	Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+# OneDrive flags the subscribed workshop folder hidden/system, and under
+# ErrorActionPreference=Stop a plain Get-ChildItem returns null. .NET's
+# GetDirectories ignores attributes and PowerShell error handling entirely.
+$itemDir = [System.IO.Directory]::GetDirectories($WorkshopContent) |
+	Sort-Object { [System.IO.Directory]::GetLastWriteTime($_) } -Descending |
+	Select-Object -First 1
 if (-not $itemDir) {
 	Write-Host "No workshop item folder under $WorkshopContent — subscribe to a Brotato mod first, or publish GEEKED." -ForegroundColor Yellow
 	return

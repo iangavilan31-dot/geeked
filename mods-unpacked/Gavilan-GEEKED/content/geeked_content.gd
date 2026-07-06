@@ -66,10 +66,15 @@ var _n_bosses := 0
 
 
 func register_all() -> String:
+	_log("register_all: -> weapons")
 	var weapons := _register_weapons()
+	_log("register_all: -> items")
 	_register_items()
+	_log("register_all: -> characters")
 	_register_characters(weapons)
+	_log("register_all: -> bosses")
 	_register_bosses()
+	_log("register_all: DONE")
 	return "chars=%d weapons=%d items=%d bosses=%d" % [_n_chars, _n_weapons, _n_items, _n_bosses]
 
 
@@ -150,7 +155,13 @@ func _dup_weapon(base_path: String, new_id: String, weapon_id: String, disp_name
 	if base == null:
 		_log("weapon base FAILED to load: %s" % base_path)
 		return null
-	var w = base.duplicate(true)  # deep copy so we can mutate stats safely
+	# duplicate(FALSE): a shallow copy keeps the script + exported properties intact.
+	# duplicate(TRUE) deep-duplicates the script itself and silently detaches it, so
+	# my_id / weapon_id / scene all read back null (that was the weapons=1 bug).
+	var w = base.duplicate(false)
+	if base.stats != null:
+		# Private stats copy so our damage/crit/cd tweaks never touch the base weapon.
+		w.stats = base.stats.duplicate(false)
 	w.my_id = new_id
 	w.weapon_id = weapon_id
 	w.name = disp_name
@@ -471,6 +482,7 @@ func _register_bosses() -> void:
 		_log("boss bases FAILED to load -- no GEEKED bosses registered")
 		return
 
+	_log("  boss bases: invoker=%s predator=%s" % [str(invoker != null), str(predator != null)])
 	# [id, display name, base data]  — real base scenes, reskinned + renamed.
 	var defs := [
 		["boss_geeked_the_comedown", "THE COMEDOWN", predator],  # relentless chaser = the crash
@@ -483,7 +495,9 @@ func _register_bosses() -> void:
 			continue
 		# one entry per zone so get_bosses_from_zone() includes it everywhere.
 		for zone in range(N_ZONES):
-			var b = base.duplicate(true)
+			# duplicate(FALSE): shallow copy keeps the EnemyData script + its `scene`
+			# (duplicate(TRUE) detached the script, so scene/zone_id read back null).
+			var b = base.duplicate(false)
 			b.my_id = d[0]
 			if "name" in b:
 				b.name = d[1]

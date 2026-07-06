@@ -37,12 +37,30 @@ func _init() -> void:
 
 	_dbg("=== GEEKED boot ===", true)
 	_diagnose_loads()            # which of our runtime scripts parse OK?
-	_register_content()          # characters / weapons / items into ItemService
 	_install_script_extensions() # gameplay hooks (player + spawner)
 	_add_brain_node()            # per-character mechanics + amp + haze + horde
+	# Content registration is DEFERRED to the first frame (see _process). In
+	# project.godot's autoload order ModLoader is #6 but Utils / ItemService /
+	# WeaponService are #7+, so they are NOT ready while the mod is being init'd.
+	# load()ing a base weapon/boss resource here runs WeaponStats._init ->
+	# Utils.convert_to_hash_array() on a not-yet-ready autoload and HARD-crashes
+	# the game (silent: Godot's stdout log never flushes). By the first processed
+	# frame every autoload is up and load()/duplicate() are safe.
 
-	_dbg("init done")
+	_dbg("init done (content registration deferred to first frame)")
 	print("[%s] init done" % MOD_ID)
+
+
+# One-shot: register all content on the first processed frame, when every autoload
+# (Utils / ItemService / ProgressData / Keys / WeaponService) is guaranteed ready.
+# Defining _process auto-enables idle processing once we're in the scene tree.
+var _content_registered := false
+func _process(_delta: float) -> void:
+	if _content_registered:
+		return
+	_content_registered = true
+	set_process(false)
+	_register_content()
 
 
 func _ready() -> void:
