@@ -49,6 +49,7 @@ var _bw := 40.0
 var _bh := 62.0
 var _base_scale := 1.0
 var _ok := false
+var _logged_first := false
 
 
 func setup(p, dir_path: String, key: String) -> void:
@@ -57,11 +58,22 @@ func setup(p, dir_path: String, key: String) -> void:
 	char_key = key
 
 
+func _gdbg(m) -> void:
+	var f = File.new()
+	if f.open("user://gavilan_geeked_debug.log", File.READ_WRITE) == OK:
+		f.seek_end()
+		f.store_line("[rig] " + str(m))
+		f.close()
+
+
 func _ready() -> void:
+	_gdbg("rig _ready build start key=" + char_key)
 	if not _build():
+		_gdbg("rig _build FAILED (no body png) -> free")
 		queue_free()
 		return
 	_ok = true
+	_gdbg("rig _build OK dims=%sx%s scale=%s" % [str(_bw), str(_bh), str(_base_scale)])
 	if player != null and ("global_position" in player):
 		_last_pos = player.global_position
 
@@ -147,6 +159,9 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if not _ok or player == null or not is_instance_valid(player):
 		return
+	if not _logged_first:
+		_logged_first = true
+		_gdbg("rig first _process ok")
 	_t += delta
 
 	var moving := false

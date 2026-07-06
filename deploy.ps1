@@ -57,22 +57,21 @@ if ($NoWorkshop) {
 # --- fast local test: co-load into an existing subscribed workshop item folder ---
 if (-not (Test-Path $WorkshopContent)) {
 	Write-Host "Workshop content dir not found ($WorkshopContent). Built the zip only." -ForegroundColor Yellow
-	Write-Host "Subscribe to any Brotato mod once (so a workshop folder exists), then re-run — or publish GEEKED as its own item." -ForegroundColor Yellow
+	Write-Host "Subscribe to any Brotato mod once (so a workshop folder exists), then re-run, or publish GEEKED as its own item." -ForegroundColor Yellow
 	return
 }
-# OneDrive flags the subscribed workshop folder hidden/system, and under
-# ErrorActionPreference=Stop a plain Get-ChildItem returns null. .NET's
-# GetDirectories ignores attributes and PowerShell error handling entirely.
-$itemDir = [System.IO.Directory]::GetDirectories($WorkshopContent) |
-	Sort-Object { [System.IO.Directory]::GetLastWriteTime($_) } -Descending |
-	Select-Object -First 1
-if (-not $itemDir) {
-	Write-Host "No workshop item folder under $WorkshopContent — subscribe to a Brotato mod first, or publish GEEKED." -ForegroundColor Yellow
+# GetDirectories ignores OneDrive hidden/system attrs. Avoid a GetLastWriteTime
+# Sort-Object scriptblock: under ErrorActionPreference=Stop it can throw on a
+# OneDrive placeholder and null out $itemDir. Plain descending name-sort is enough.
+$itemDirs = @([System.IO.Directory]::GetDirectories($WorkshopContent))
+if ($itemDirs.Count -eq 0) {
+	Write-Host "No workshop item folder under $WorkshopContent - subscribe to a Brotato mod first, or publish GEEKED." -ForegroundColor Yellow
 	return
 }
+$itemDir = $itemDirs | Sort-Object -Descending | Select-Object -First 1
 $target = Join-Path $itemDir "$MOD_ID.zip"
 Copy-Item -Force $zip $target
 cmd /c "attrib +P -U `"$target`"" 2>$null | Out-Null
 Write-Host "Co-loaded for testing -> $target" -ForegroundColor Green
-Write-Host "Launch Brotato via STEAM. Character-select should now list BLAZED / MUNCHIES / BRAIN FOG / COUCH LOCK." -ForegroundColor Cyan
-Write-Host "Check %APPDATA%\Brotato\gavilan_geeked_debug.log for the boot log." -ForegroundColor Cyan
+Write-Host "Launch Brotato via STEAM. New build staged." -ForegroundColor Cyan
+Write-Host "Check APPDATA Brotato gavilan_geeked_debug.log for the boot log." -ForegroundColor Cyan
