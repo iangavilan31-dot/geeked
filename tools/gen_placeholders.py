@@ -3,9 +3,8 @@
 GEEKED — OFFLINE placeholder art generator (PIL only, no API key).
 
 Draws chunky, Brotato-ish pixel icons with a green hazy tint so the mod ships
-with droppable placeholders immediately. Real image-gen art (see
-GEEKED_ART_SPEC.md) drops into the SAME filenames to replace these with zero code
-changes.
+with droppable placeholders immediately. Replacement artwork uses the same filenames. See
+docs/internal/production/GEEKED_ART_SPEC.md for sizes and format requirements.
 
 Technique: draw at low res (32x32) then nearest-neighbour upscale -> chunky
 pixels, thick outline, transparent background, per-entity accent colour over a

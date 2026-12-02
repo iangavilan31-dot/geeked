@@ -39,20 +39,10 @@ pwsh ./deploy.ps1 -NoWorkshop   # build the zip only (for publishing)
 Launch Brotato **via Steam** (Workshop mods only init on a Steam launch). Boot log:
 `%APPDATA%\Brotato\gavilan_geeked_debug.log`.
 
-## Layout
-```
-mods-unpacked/Gavilan-GEEKED/
-  mod_main.gd            boot: register content, install extensions, add brain
-  manifest.json
-  content/geeked_content.gd   characters + weapons + items (programmatic)
-  brains/geeked_brain.gd      per-character mechanics + F10 amp + haze + horde + boss theming
-  extensions/…/player.gd      registers the player with the brain each wave
-  extensions/…/entity_spawner.gd   wall-of-bodies cap + BLAZED kill feed
-  assets/                placeholder icons (swap per GEEKED_ART_SPEC.md)
-deploy.ps1 · GEEKED_ART_SPEC.md · GEEKED_BUILD_LOG.md
-```
+## Project files
 
-## Dev / verify
-All GDScript is parse-checked headlessly (Godot 3.6 `--check-only`) — see `GEEKED_BUILD_LOG.md`
-for status, the verification boundary (in-game success is Ian's loop), and the play-test
-checklist. Art swap-in: `GEEKED_ART_SPEC.md`.
+The mod is in `mods-unpacked/Gavilan-GEEKED/`. Character and item definitions live in `content/geeked_content.gd`. The per-character mechanics, wave handling and F10 toggle live in `brains/geeked_brain.gd`. The `assets` directory contains the artwork and audio used by the mod.
+
+## Verification
+
+The recorded checks cover GDScript parsing in headless Godot 3.6. Install the mod and launch Brotato through Steam to verify character selection, combat and the F10 toggle in a run. The [build log](docs/internal/production/GEEKED_BUILD_LOG.md) records which features still need in-game testing.
